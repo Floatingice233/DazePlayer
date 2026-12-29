@@ -851,3 +851,11 @@ body[data-bg="photo"] .dialog { background: color-mix(in srgb, var(--elev) 88%, 
 .tr { grid-template-columns: 30px 1fr 96px 60px 168px; padding: 9px 12px; }
 .tr-acts { gap: 5px; }
 .tr-acts button { padding: 7px; font-size: 19px; border-radius: 9px; }
+
+/* 归属与时长列往左收一点（把右侧操作列加宽来实现） */
+.tr {
+  grid-template-columns: 30px minmax(0, 1fr) 108px 66px 186px;
+  column-gap: 12px;
+}
+.tr-src { padding-left: 2px; }
+.tr-dur { padding-right: 4px; }
