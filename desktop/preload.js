@@ -25,4 +25,7 @@ contextBridge.exposeInMainWorld('daze', {
       return () => ipcRenderer.removeListener('player:cmd', handler);
     },
   },
+  dialog: {
+    pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
+  },
 });

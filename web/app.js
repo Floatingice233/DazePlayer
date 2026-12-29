@@ -1771,6 +1771,18 @@ async function uploadLocalFile(file) {
   }
 }
 
+/** 直接按绝对路径打开本地文件（桌面版选文件走这里，不复制副本） */
+async function importLocalPath(filePath) {
+  setEditorBusy('正在读取本地文件…');
+  try {
+    const data = await api('/api/import', { method: 'POST', body: { path: filePath } });
+    await openResolved(data);
+  } catch (e) {
+    hideEditorBusy();
+    toast(e.message, true);
+  }
+}
+
 /* ---------------- 音频事件 ---------------- */
 
 function bindAudio() {
@@ -1998,7 +2010,20 @@ function bindEvents() {
     localStorage.setItem('xj.rate', String(state.rate));
   });
 
-  $('#btn-upload').addEventListener('click', () => $('#file-input').click());
+  $('#btn-upload').addEventListener('click', async () => {
+    const picker = window.daze?.dialog?.pickFile;
+    if (picker) {
+      try {
+        const picked = await picker();
+        if (picked?.ok && picked.path) await importLocalPath(picked.path);
+        return;
+      } catch (e) {
+        toast(e.message, true);
+        return;
+      }
+    }
+    $('#file-input').click();
+  });
   $('#cover-box').addEventListener('click', openCoverDialog);
   $('#file-input').addEventListener('change', (e) => {
     const f = e.target.files?.[0];

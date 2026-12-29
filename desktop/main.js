@@ -7,7 +7,7 @@
  * - 数据默认写在 exe 旁边的 data/（绿色版），不可写就退回 %APPDATA%
  */
 
-const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -343,6 +343,23 @@ function setupIpc() {
 
   // 渲染进程把「当前在放什么」推过来，用来更新托盘提示与菜单
   ipcMain.on('player:state', (_evt, state) => updateTrayMenu(state || {}));
+
+  // 选本地文件：直接用系统文件框拿绝对路径，不复制副本
+  ipcMain.handle('dialog:pick-file', async () => {
+    const res = await dialog.showOpenDialog(win, {
+      title: '选择音频或视频文件',
+      properties: ['openFile'],
+      filters: [
+        {
+          name: '音视频文件',
+          extensions: ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'wma', 'mp4', 'mkv', 'webm', 'mov', 'avi', 'flv', 'ts', 'm4s'],
+        },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    });
+    if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+    return { ok: true, path: res.filePaths[0] };
+  });
 
 }
 

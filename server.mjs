@@ -25,6 +25,24 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  // 本地音视频要给出正确的 MIME，否则浏览器会拒绝播放
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.wma': 'audio/x-ms-wma',
+  '.mp4': 'video/mp4',
+  '.m4s': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.mov': 'video/quicktime',
+  '.avi': 'video/x-msvideo',
+  '.flv': 'video/x-flv',
+  '.ts': 'video/mp2t',
 };
 
 const COVERS_DIR = path.join(MEDIA_DIR, 'covers');
@@ -215,6 +233,9 @@ async function handleResolve(body) {
     return resolveLocalPath(url, body);
   }
   if (!/^https?:\/\//i.test(url)) {
+    if (/^[a-zA-Z]:[\\/]/.test(url) || url.startsWith('\\\\')) {
+      throw new Error(`找不到这个文件：${url}。可以直接点「选择本地文件」挑，避免手打路径出错`);
+    }
     throw new Error('这既不是一个存在的本地文件路径，也不是 http(s) 链接');
   }
 
@@ -249,7 +270,8 @@ async function resolveLocalPath(filePath, body = {}) {
     fileSize: stat.size,
     hasVideo: Boolean(info.video),
   };
-  return { ok: true, provider: 'local', source, meta, probe: info };
+  // 注意：这里必须带上 srcToken，否则前端拿不到播放/波形凭据
+  return { ok: true, provider: 'local', source, meta, probe: info, srcToken: encodeSrc(source) };
 }
 
 function splitTitle(name) {
