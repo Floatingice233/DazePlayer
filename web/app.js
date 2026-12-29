@@ -22,6 +22,8 @@ const state = {
   activeId: null,
   queue: [],
   queueIndex: -1,
+  queueTitle: '全部歌曲',
+  queueFilter: '',
   mode: localStorage.getItem('xj.mode') || 'loop-all',
   rate: Number(localStorage.getItem('xj.rate')) || 1,
   volume: Number(localStorage.getItem('xj.volume') ?? 0.9),
@@ -391,8 +393,11 @@ async function loadLibrary() {
   state.tracks = data.tracks || [];
   state.playlists = data.playlists || [];
   state.config = { ...state.config, ...(data.config || {}) };
+  const ids = new Set(state.tracks.map((t) => t.id));
+  state.queue = state.queue.filter((id) => ids.has(id));
   renderSidebar();
   renderList();
+  renderQueue();
   syncEditorTrack();
 }
 
@@ -676,10 +681,94 @@ function openNowView() {
 
 function buildQueue() {
   state.queue = visibleTracks().map((t) => t.id);
+  state.queueTitle = currentListTitle();
 }
 
 function currentTrack() {
   return state.tracks.find((t) => t.id === state.activeId) || null;
+}
+
+/* ---------------- 播放队列 ---------------- */
+
+function queueTracks() {
+  return state.queue.map((id) => state.tracks.find((t) => t.id === id)).filter(Boolean);
+}
+
+function renderQueue() {
+  const list = $('#queue-list');
+  if (!list) return;
+  const all = queueTracks();
+  const q = (state.queueFilter || '').trim().toLowerCase();
+  const shown = q ? all.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : all;
+  const countEl = $('#queue-count');
+  if (countEl) countEl.textContent = `${all.length} 首`;
+  const srcEl = $('#queue-source');
+  if (srcEl) srcEl.textContent = `来源：${state.queueTitle || currentListTitle()}`;
+  list.innerHTML = '';
+  if (!shown.length) {
+    const empty = el('div', 'q-empty');
+    empty.innerHTML = all.length
+      ? '没有匹配的歌曲'
+      : '队列是空的。<br>在曲库里点一首歌，就会加入播放队列。';
+    list.appendChild(empty);
+    return;
+  }
+  shown.forEach((t) => {
+    const row = el('div', 'q-row');
+    if (t.id === state.activeId) row.classList.add('active');
+    const idx = el('div', 'q-idx');
+    if (t.id === state.activeId) idx.innerHTML = window.iconHtml('play');
+    else idx.textContent = String(all.indexOf(t) + 1);
+    const cover = el('div', 'q-cover');
+    if (t.cover) {
+      const img = document.createElement('img');
+      img.src = coverUrl(t.cover);
+      img.onerror = () => img.remove();
+      cover.appendChild(img);
+    } else cover.innerHTML = window.iconHtml('music');
+    const text = el('div', 'q-text');
+    text.appendChild(el('div', 'q-title', t.title || '未命名'));
+    text.appendChild(el('div', 'q-artist', t.artist || ''));
+    const dur = el('div', 'q-dur', fmt(t.length || t.end - t.start));
+    const rm = el('button', 'q-remove');
+    rm.title = '从队列移除';
+    rm.innerHTML = window.iconHtml('close');
+    rm.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      removeFromQueue(t.id);
+    });
+    row.append(idx, cover, text, dur, rm);
+    row.addEventListener('click', () => playTrack(t, { keepQueue: true }));
+    list.appendChild(row);
+  });
+}
+
+function removeFromQueue(id) {
+  const i = state.queue.indexOf(id);
+  if (i < 0) return;
+  state.queue.splice(i, 1);
+  if (state.activeId === id) stopPlayback();
+  renderQueue();
+}
+
+function clearQueue() {
+  state.queue = [];
+  state.queueIndex = -1;
+  stopPlayback();
+  renderQueue();
+}
+
+function toggleQueuePanel(force) {
+  const panel = $('#queue-panel');
+  if (!panel) return;
+  const show = force === undefined ? panel.classList.contains('hidden') : force;
+  panel.classList.toggle('hidden', !show);
+  if (show) {
+    state.queueFilter = '';
+    const input = $('#queue-search');
+    if (input) input.value = '';
+    renderQueue();
+  }
 }
 
 /** 把播放状态告诉主进程（托盘提示与菜单要用） */
@@ -724,6 +813,7 @@ function playTrack(track, opts = {}) {
   updatePlaybarLike();
   renderList();
   renderNowView();
+  renderQueue();
 
   const jump = () => {
     try {
@@ -753,6 +843,7 @@ function stopPlayback() {
   $('#pb-now').textContent = '0:00';
   renderList();
   renderNowView();
+  renderQueue();
   notifyPlayerState();
 }
 
@@ -2401,12 +2492,26 @@ function bindEvents() {
     applyMode();
     toast(`播放模式：${MODES.find((m) => m.id === state.mode).label}`);
   });
-  $('#pb-lyrics').addEventListener('click', () => {
-    const nowHidden = $('#view-now').classList.contains('hidden');
-    if (nowHidden) {
-      renderNowView();
-      showView('now');
-    } else showView('list');
+  $('#pb-download').addEventListener('click', () => {
+    const t = currentTrack();
+    if (t) exportTrack(t);
+  });
+  $('#now-back').addEventListener('click', () => showView('list'));
+  $('#btn-queue').addEventListener('click', () => toggleQueuePanel());
+  $('#queue-close').addEventListener('click', () => toggleQueuePanel(false));
+  $('#queue-search').addEventListener('input', (e) => {
+    state.queueFilter = e.target.value;
+    renderQueue();
+  });
+  $('#queue-clear').addEventListener('click', async () => {
+    if (!state.queue.length) return;
+    const ok = await confirmDialog({
+      title: '清空播放队列',
+      message: '队列会被清空，正在播放的歌会停止。',
+      confirmText: '清空',
+      danger: true,
+    });
+    if (ok) clearQueue();
   });
   $('#pb-bar').addEventListener('click', (e) => {
     const t = currentTrack();
@@ -2444,15 +2549,19 @@ function bindEvents() {
   };
   bar.addEventListener('pointerdown', (ev) => {
     scrubbing = true;
+    bar.classList.add('dragging');
     bar.setPointerCapture(ev.pointerId);
     scrubTo(ev);
   });
   bar.addEventListener('pointermove', (ev) => {
     if (scrubbing) scrubTo(ev);
   });
-  bar.addEventListener('pointerup', () => {
+  const endScrub = () => {
     scrubbing = false;
-  });
+    bar.classList.remove('dragging');
+  };
+  bar.addEventListener('pointerup', endScrub);
+  bar.addEventListener('pointercancel', endScrub);
 
   $('#rate').addEventListener('change', (e) => {
     state.rate = Number(e.target.value);
@@ -2548,6 +2657,7 @@ function bindEvents() {
     else if (e.key === 'Escape') {
       $('#search-results').classList.add('hidden');
       $('#settings-modal').classList.add('hidden');
+      toggleQueuePanel(false);
     }
   });
 }

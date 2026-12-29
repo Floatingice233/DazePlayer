@@ -69,6 +69,22 @@ async function main() {
   fs.writeFileSync(`${PREFIX}-library-playing.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-library-playing.png`);
 
+  // 进度条悬停：头部出现小圆点
+  await send('Runtime.evaluate', { expression: `document.querySelector('#pb-bar').classList.add('dragging')` });
+  await sleep(400);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-library-playing-dot.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-library-playing-dot.png`);
+  await send('Runtime.evaluate', { expression: `document.querySelector('#pb-bar').classList.remove('dragging')` });
+
+  // 播放队列面板
+  await send('Runtime.evaluate', { expression: `document.querySelector('#btn-queue').click()` });
+  await sleep(700);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-queue.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-queue.png`);
+  await send('Runtime.evaluate', { expression: `document.querySelector('#queue-close').click()` });
+
   // 开了图片背景 + 亚克力的样子
   await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo')` });
   await send('Page.reload');

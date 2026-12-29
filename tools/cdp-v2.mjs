@@ -178,7 +178,7 @@ async function main() {
   check('曲库播放', !play.paused && play.t > 0 && !play.err, `${play.title} @${play.t.toFixed(1)}s`);
 
   // 正在播放视图
-  await evalJs(`document.querySelector('#pb-lyrics').click()`);
+  await evalJs(`document.querySelector('#pb-cover').click()`);
   await sleep(600);
   const nowVisible = await evalJs(`!document.querySelector('#view-now').classList.contains('hidden')`);
   check('正在播放视图', nowVisible === true);

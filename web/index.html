@@ -202,15 +202,23 @@
     </section>
 
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
-      <div class="now-cover" id="now-cover"><span data-icon="music"></span></div>
-    <div class="now-meta">
-      <h2 id="now-title">尚未播放</h2>
-      <div class="now-artist" id="now-artist"></div>
-      <div class="quality-row" id="now-quality-row">
-        <span>音质</span>
-        <select id="now-quality" aria-label="音质"></select>
-      </div>
-    </div>
+      <header class="now-top">
+        <button id="now-back" class="icon-btn" title="返回曲库"><span data-icon="back"></span></button>
+        <div class="now-head">
+          <div class="now-cover" id="now-cover"><span data-icon="music"></span></div>
+          <div class="now-head-meta">
+            <div class="now-title" id="now-title">尚未播放</div>
+            <div class="now-artist" id="now-artist"></div>
+          </div>
+        </div>
+        <div class="now-tabs"><span class="now-tab active">歌词</span></div>
+        <div class="now-tools">
+          <div class="quality-row" id="now-quality-row">
+            <span>音质</span>
+            <select id="now-quality" aria-label="音质"></select>
+          </div>
+        </div>
+      </header>
       <div class="now-lyrics" id="now-lyrics"></div>
     </section>
   </main>
@@ -218,40 +226,58 @@
 <footer class="playbar">
   <div class="bar" id="pb-bar" role="slider" aria-label="播放进度" tabindex="0"><div class="bar-fill" id="pb-fill"></div><div class="bar-dot" id="pb-dot"></div></div>
   <div class="pb-left">
-      <div class="pb-cover" id="pb-cover" title="查看正在播放"><span data-icon="music"></span></div>
+    <div class="pb-cover" id="pb-cover" title="查看正在播放"><span data-icon="music"></span></div>
+    <div class="pb-info">
       <div class="pb-meta" id="pb-meta" title="查看正在播放">
         <div class="pb-title" id="pb-title">尚未播放</div>
         <div class="pb-sub" id="pb-sub">从曲库里选一首</div>
       </div>
-      <button id="pb-like" class="icon-btn" title="喜欢（L）"><span data-icon="heart"></span></button>
-    </div>
-    <div class="pb-center">
-      <div class="pb-buttons">
-        <button id="pb-mode" class="icon-btn" title="播放模式"><span data-icon="repeat"></span></button>
-        <button id="pb-prev" class="round small" title="上一首（P）"><span data-icon="prev"></span></button>
-        <button id="pb-play" class="round" title="播放 / 暂停（空格）"><span data-icon="play"></span></button>
-        <button id="pb-next" class="round small" title="下一首（N）"><span data-icon="next"></span></button>
-        <button id="pb-lyrics" class="icon-btn" title="歌词"><span data-icon="lyrics"></span></button>
-      </div>
-      <div class="pb-progress">
-        <span id="pb-now">0:00</span>
-        <span class="pb-slash">/</span>
-        <span id="pb-len">0:00</span>
+      <div class="pb-actions">
+        <button id="pb-like" class="icon-btn" title="喜欢（L）"><span data-icon="heart"></span></button>
+        <button id="pb-download" class="icon-btn" title="导出当前歌曲"><span data-icon="download"></span></button>
+        <span class="pb-time">
+          <span id="pb-now">0:00</span>
+          <span class="pb-slash">/</span>
+          <span id="pb-len">0:00</span>
+        </span>
       </div>
     </div>
-    <div class="pb-right">
-      <select id="rate" title="播放速度" aria-label="播放速度">
-        <option value="0.75">0.75×</option>
-        <option value="1" selected>1.0×</option>
-        <option value="1.25">1.25×</option>
-        <option value="1.5">1.5×</option>
-        <option value="2">2.0×</option>
-      </select>
-      <button class="icon-btn" id="vol-ico" title="静音 / 取消静音"><span data-icon="volume"></span></button>
-      <input id="vol" type="range" min="0" max="100" value="100" aria-label="音量" />
+  </div>
+  <div class="pb-center">
+    <div class="pb-buttons">
+      <button id="pb-prev" class="round small" title="上一首（P）"><span data-icon="prev"></span></button>
+      <button id="pb-play" class="round" title="播放 / 暂停（空格）"><span data-icon="play"></span></button>
+      <button id="pb-next" class="round small" title="下一首（N）"><span data-icon="next"></span></button>
     </div>
+  </div>
+  <div class="pb-right">
+    <button id="pb-mode" class="icon-btn" title="播放模式"><span data-icon="repeat"></span></button>
+    <select id="rate" title="播放速度" aria-label="播放速度">
+      <option value="0.75">0.75×</option>
+      <option value="1" selected>1.0×</option>
+      <option value="1.25">1.25×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2.0×</option>
+    </select>
+    <button class="icon-btn" id="vol-ico" title="静音 / 取消静音"><span data-icon="volume"></span></button>
+    <input id="vol" type="range" min="0" max="100" value="100" aria-label="音量" />
+    <button class="icon-btn" id="btn-queue" title="播放队列"><span data-icon="queue"></span></button>
+  </div>
   </footer>
 </div>
+
+<aside id="queue-panel" class="queue-panel hidden" aria-label="播放队列">
+  <div class="queue-head">
+    <div class="queue-title">播放队列<span class="queue-count" id="queue-count">0 首</span></div>
+    <button id="queue-close" class="tb-btn" title="关闭" aria-label="关闭"><span data-icon="winClose"></span></button>
+  </div>
+  <div class="queue-sub" id="queue-source">来源：全部歌曲</div>
+  <div class="queue-tools">
+    <input id="queue-search" placeholder="搜索队列" aria-label="搜索队列" />
+    <button id="queue-clear" class="ghost small">清空</button>
+  </div>
+  <div class="queue-list" id="queue-list"></div>
+</aside>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
