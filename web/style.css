@@ -1134,3 +1134,48 @@ body.mode-editor .queue-panel { display: none !important; }
   color: var(--accent); font-size: 26px; font-weight: 700; transform: none;
 }
 .now-lyrics .lyr-empty { padding-top: 90px; }
+
+/* ================= 歌词页全屏化（参考酷狗）：左侧大封面 + 右侧歌词 ================= */
+body.now-mode .sidebar { display: none; }
+body.now-mode .app { grid-template-columns: 1fr; }
+body.now-mode .main { grid-column: 1; padding: 0 40px 16px; }
+
+.now-top { display: flex; align-items: center; gap: 12px; padding: 2px 0 0; }
+.now-tabs { margin: 0 auto; }
+.now-tools { margin-left: auto; }
+.now-head { display: block; text-align: center; padding: 6px 0 4px; }
+.now-head .now-title { font-size: 18px; font-weight: 650; max-width: none; }
+.now-head .now-artist { font-size: 12px; color: var(--txt-dim); margin-top: 4px; }
+
+.now-body {
+  flex: 1; min-height: 0;
+  display: flex; align-items: stretch; justify-content: center;
+  gap: 44px; padding: 8px 0 16px;
+}
+.now-body .now-cover {
+  align-self: center;
+  width: clamp(240px, 34vh, 400px); height: auto; aspect-ratio: 1 / 1;
+  border-radius: 14px; box-shadow: var(--shadow);
+  background: var(--bg-3); font-size: 48px;
+}
+.now-body .now-lyrics {
+  flex: 0 1 560px; width: 100%; max-width: 560px; height: 100%;
+  margin: 0; padding: 30px 16px 90px; overflow-y: auto;
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
+}
+.now-body .now-lyrics .lyr-line { font-size: 17px; padding: 9px 12px; }
+.now-body .now-lyrics .lyr-line.active { font-size: 24px; }
+
+/* ================= 播放控制：酷狗式扁平大图标（无圆底） ================= */
+.pb-buttons { gap: 14px; }
+.pb-buttons .round,
+.pb-buttons .round.small {
+  background: transparent;
+  border-color: transparent;
+  color: var(--txt);
+  box-shadow: none;
+}
+.pb-buttons .round { width: 50px; height: 50px; font-size: 28px; }
+.pb-buttons .round.small { width: 42px; height: 42px; font-size: 20px; }
+.pb-buttons .round:hover { background: var(--hover); }

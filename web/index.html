@@ -204,13 +204,6 @@
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
       <header class="now-top">
         <button id="now-back" class="icon-btn" title="返回曲库"><span data-icon="back"></span></button>
-        <div class="now-head">
-          <div class="now-cover" id="now-cover"><span data-icon="music"></span></div>
-          <div class="now-head-meta">
-            <div class="now-title" id="now-title">尚未播放</div>
-            <div class="now-artist" id="now-artist"></div>
-          </div>
-        </div>
         <div class="now-tabs"><span class="now-tab active">歌词</span></div>
         <div class="now-tools">
           <div class="quality-row" id="now-quality-row">
@@ -219,7 +212,14 @@
           </div>
         </div>
       </header>
-      <div class="now-lyrics" id="now-lyrics"></div>
+      <div class="now-head">
+        <div class="now-title" id="now-title">尚未播放</div>
+        <div class="now-artist" id="now-artist"></div>
+      </div>
+      <div class="now-body">
+        <div class="now-cover" id="now-cover"><span data-icon="music"></span></div>
+        <div class="now-lyrics" id="now-lyrics"></div>
+      </div>
     </section>
   </main>
 

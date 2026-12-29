@@ -2065,6 +2065,7 @@ function showView(name) {
   editorView.classList.toggle('hidden', name !== 'editor');
   listView.classList.toggle('hidden', name !== 'list');
   nowView.classList.toggle('hidden', name !== 'now');
+  document.body.classList.toggle('now-mode', name === 'now');
   const hint = $('#tb-hint');
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
 }
