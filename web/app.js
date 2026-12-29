@@ -573,6 +573,16 @@ function currentTrack() {
   return state.tracks.find((t) => t.id === state.activeId) || null;
 }
 
+/** 把播放状态告诉主进程（托盘提示与菜单要用） */
+function notifyPlayerState() {
+  const t = currentTrack();
+  window.daze?.player?.notify?.({
+    title: t?.title || '',
+    artist: t?.artist || '',
+    playing: Boolean(libAudio.src && !libAudio.paused),
+  });
+}
+
 function playTrack(track, opts = {}) {
   if (!track) return;
   if (!opts.keepQueue) {
@@ -618,6 +628,7 @@ function playTrack(track, opts = {}) {
   libAudio.play().catch((e) => toast(`播放失败：${e.message}`, true));
   // 记一笔播放历史（失败不影响播放）
   api(`/api/tracks/${track.id}/touch`, { method: 'POST' }).catch(() => {});
+  notifyPlayerState();
 }
 
 function stopPlayback() {
@@ -632,6 +643,7 @@ function stopPlayback() {
   $('#pb-now').textContent = '0:00';
   renderList();
   renderNowView();
+  notifyPlayerState();
 }
 
 function playNext(auto = false) {
@@ -1641,6 +1653,7 @@ async function openSettings() {
   $('#set-mode').value = cfg.exportMode || 'fast';
   $('#set-cookie').value = cfg.bilibiliCookie || '';
   $('#set-asrmodel').value = cfg.asrModel || 'base';
+  $('#set-tray').checked = cfg.closeToTray !== false;
   const health = await api('/api/health');
   const ff = health.ffmpeg?.ffmpeg ? `ffmpeg：${health.ffmpeg.ffmpeg}` : `ffmpeg 未就绪：${health.ffmpeg?.error || '未知'}`;
   const asr = health.asr?.ready ? '本地识别：已就绪' : '本地识别：未安装（点「本地识别」会提示安装）';
@@ -1664,6 +1677,7 @@ async function saveSettings() {
         exportMode: $('#set-mode').value,
         bilibiliCookie: $('#set-cookie').value.trim(),
         asrModel: $('#set-asrmodel').value,
+        closeToTray: $('#set-tray').checked,
       },
     });
     state.config = { ...state.config, ...config };
@@ -1810,12 +1824,15 @@ function bindLibAudio() {
   });
   libAudio.addEventListener('play', () => {
     setIcon('#pb-play', 'pause');
+    notifyPlayerState();
   });
   libAudio.addEventListener('pause', () => {
     setIcon('#pb-play', 'play');
+    notifyPlayerState();
   });
   libAudio.addEventListener('ended', () => {
     setIcon('#pb-play', 'play');
+    notifyPlayerState();
   });
   libAudio.addEventListener('error', () => {
     if (libAudio.src) toast('暂时无法播放：音源可能已失效，请在该曲目的「编辑」中重新解析', true);
@@ -2040,6 +2057,22 @@ async function boot() {
   bindLibAudio();
   initWaveEvents();
   setupTitlebar();
+  // 托盘菜单发来的指令
+  window.daze?.player?.onCommand?.((action) => {
+    if (action === 'toggle') {
+      if (!libAudio.src) {
+        const first = visibleTracks()[0];
+        if (first) playTrack(first);
+        return;
+      }
+      if (libAudio.paused) libAudio.play().catch(() => {});
+      else libAudio.pause();
+    } else if (action === 'next') {
+      playNext(false);
+    } else if (action === 'prev') {
+      playPrev();
+    }
+  });
   if (window.hydrateIcons) window.hydrateIcons();
   applyMode();
   applyTheme(document.documentElement.dataset.theme || 'dark', false);

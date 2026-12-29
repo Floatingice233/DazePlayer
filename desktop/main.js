@@ -7,7 +7,7 @@
  * - 数据默认写在 exe 旁边的 data/（绿色版），不可写就退回 %APPDATA%
  */
 
-const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -33,6 +33,10 @@ const SMOKE = process.argv.includes('--smoke');
 
 let win = null;
 let serverInfo = null;
+let tray = null;
+let userDirPath = '';
+let quitting = false;
+let trayHintShown = false;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -69,6 +73,7 @@ function findFreePort(start = 8787) {
 
 async function boot() {
   const userDir = pickUserDir();
+  userDirPath = userDir;
   process.env.XJ_USER_DIR = userDir;
 
   const port = await findFreePort();
@@ -98,6 +103,8 @@ function createWindow(url) {
       nodeIntegration: false,
       spellcheck: false,
       preload: path.join(APP_DIR, 'preload.js'),
+      // 窗口隐藏到托盘后不要节流，否则计时器/进度回调会被降频
+      backgroundThrottling: false,
     },
   });
 
@@ -126,11 +133,91 @@ function createWindow(url) {
   win.on('closed', () => {
     win = null;
   });
+
+  // 关闭窗口 = 缩到托盘继续放（可在设置里关掉）
+  win.on('close', (ev) => {
+    if (quitting) return;
+    if (readSetting('closeToTray', true) === false) return;
+    ev.preventDefault();
+    win.hide();
+    if (!trayHintShown && tray) {
+      trayHintShown = true;
+      try {
+        tray.displayBalloon({
+          title: '听懵你',
+          content: '已缩到托盘，音乐继续播放。右键托盘图标可以退出。',
+          iconType: 'info',
+        });
+      } catch {
+        /* 某些系统不支持气泡提示 */
+      }
+    }
+  });
   win.on('maximize', () => win.webContents.send('win:state', { maximized: true }));
   win.on('unmaximize', () => win.webContents.send('win:state', { maximized: false }));
   win.on('enter-full-screen', () => win.webContents.send('win:state', { maximized: true, fullscreen: true }));
   win.on('leave-full-screen', () => win.webContents.send('win:state', { maximized: false, fullscreen: false }));
   return win;
+}
+
+/* ---------------- 托盘 ---------------- */
+
+function readSetting(key, fallback) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(userDirPath, 'config.json'), 'utf8'));
+    return raw[key] === undefined ? fallback : raw[key];
+  } catch {
+    return fallback;
+  }
+}
+
+function sendPlayerCmd(action) {
+  if (win && !win.isDestroyed()) win.webContents.send('player:cmd', action);
+}
+
+function showMainWindow() {
+  if (!win || win.isDestroyed()) {
+    if (serverInfo) createWindow(serverInfo.url);
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function updateTrayMenu(state = {}) {
+  if (!tray) return;
+  const playing = Boolean(state.playing);
+  const label = state.title ? `${state.title}${state.artist ? ` - ${state.artist}` : ''}` : '听懵你';
+  tray.setToolTip(label);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: '显示主界面', click: () => showMainWindow() },
+      { type: 'separator' },
+      { label: playing ? '暂停' : '播放', click: () => sendPlayerCmd('toggle') },
+      { label: '上一首', click: () => sendPlayerCmd('prev') },
+      { label: '下一首', click: () => sendPlayerCmd('next') },
+      { type: 'separator' },
+      {
+        label: '退出听懵你',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+}
+
+function setupTray() {
+  if (tray) return;
+  const iconPath = path.join(APP_DIR, 'icon.ico');
+  let image = nativeImage.createFromPath(iconPath);
+  if (!image.isEmpty()) image = image.resize({ width: 16, height: 16 });
+  tray = new Tray(image);
+  updateTrayMenu({ playing: false });
+  tray.on('click', () => showMainWindow());
+  tray.on('double-click', () => showMainWindow());
 }
 
 async function smokeCheck() {
@@ -180,6 +267,37 @@ async function smokeCheck() {
       } catch (e) {
         winCtrl = { error: e.message };
       }
+      // 托盘 & 关闭即隐藏
+      const trayCheck = {
+        created: Boolean(tray),
+        ipcReady: ipcMain.listenerCount('player:state') > 0,
+      };
+      try {
+        win.close();
+        await new Promise((r) => setTimeout(r, 400));
+        trayCheck.hiddenAfterClose = !win.isDestroyed() && !win.isVisible();
+        win.show();
+      } catch (e) {
+        trayCheck.error = e.message;
+      }
+      // 后台播放：隐藏窗口后音频时间是否还在推进
+      try {
+        const before = await win.webContents.executeJavaScript(`(async () => {
+          if (!state.tracks.length) return null;
+          playTrack(state.tracks[0]);
+          await new Promise(r => setTimeout(r, 900));
+          return libAudio.currentTime;
+        })()`);
+        if (before !== null) {
+          win.hide();
+          await new Promise((r) => setTimeout(r, 2200));
+          const after = await win.webContents.executeJavaScript(`({ t: libAudio.currentTime, paused: libAudio.paused })`);
+          win.show();
+          trayCheck.backgroundPlayback = { advanced: after.t > before + 0.5, paused: after.paused, before, after: after.t };
+        }
+      } catch (e) {
+        trayCheck.backgroundPlayback = { error: e.message };
+      }
       clearTimeout(timer);
       const res = await fetch(`${serverInfo.url}api/health`).then((r) => r.json());
       // 顺手截一张窗口图，方便确认「窗口里真的画出界面了」
@@ -189,7 +307,7 @@ async function smokeCheck() {
       } catch {
         /* 截图失败不算冒烟失败 */
       }
-      report({ ok: true, ...probe, dialogCheck, winCtrl, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
+      report({ ok: true, ...probe, dialogCheck, winCtrl, trayCheck, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
     } catch (e) {
       clearTimeout(timer);
       report({ ok: false, error: e.message }, 1);
@@ -223,6 +341,9 @@ function setupIpc() {
     maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
   }));
 
+  // 渲染进程把「当前在放什么」推过来，用来更新托盘提示与菜单
+  ipcMain.on('player:state', (_evt, state) => updateTrayMenu(state || {}));
+
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -230,10 +351,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    // 已经缩到托盘时，再次双击 exe 就把窗口叫回来
+    showMainWindow();
   });
 
   app.whenReady().then(async () => {
@@ -242,6 +361,7 @@ if (!gotLock) {
       const { url } = await boot();
       setupIpc();
       createWindow(url);
+      setupTray();
       if (SMOKE) await smokeCheck();
     } catch (err) {
       console.error('启动失败：', err);
@@ -260,7 +380,11 @@ if (!gotLock) {
     app.quit();
   });
 
+  app.on('before-quit', () => {
+    quitting = true;
+  });
+
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0 && serverInfo) createWindow(serverInfo.url);
+    showMainWindow();
   });
 }

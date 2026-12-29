@@ -440,6 +440,7 @@ async function route(req, res) {
       if (['fast', 'exact'].includes(body.exportMode)) patch.exportMode = body.exportMode;
       if (body.bilibiliCookie !== undefined) patch.bilibiliCookie = String(body.bilibiliCookie || '').trim();
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
+      if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
       const cfg = saveConfig(patch);
       json(res, 200, { ok: true, config: { ...cfg, ffmpeg: undefined, ffprobe: undefined } });
       return;

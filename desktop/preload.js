@@ -15,4 +15,14 @@ contextBridge.exposeInMainWorld('daze', {
       return () => ipcRenderer.removeListener('win:state', handler);
     },
   },
+  player: {
+    /** 把「当前在放什么」告诉主进程（托盘提示与菜单要用） */
+    notify: (state) => ipcRenderer.send('player:state', state),
+    /** 接收托盘菜单发来的指令：toggle / prev / next */
+    onCommand: (cb) => {
+      const handler = (_evt, action) => cb(action);
+      ipcRenderer.on('player:cmd', handler);
+      return () => ipcRenderer.removeListener('player:cmd', handler);
+    },
+  },
 });
