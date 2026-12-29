@@ -162,7 +162,7 @@
           <div class="panel-row">
             <label>来源</label>
             <div class="lyr-sources">
-              <button id="btn-lyr-fetch" class="ghost small">抓取 B站字幕</button>
+            <button id="btn-lyr-fetch" class="ghost small">获取在线歌词</button>
               <button id="btn-lyr-asr" class="ghost small">本地识别</button>
               <button id="btn-lyr-file" class="ghost small">导入 LRC / SRT</button>
             </div>
@@ -215,8 +215,9 @@
     </section>
   </main>
 
-  <footer class="playbar">
-    <div class="pb-left">
+<footer class="playbar">
+  <div class="bar" id="pb-bar" role="slider" aria-label="播放进度" tabindex="0"><div class="bar-fill" id="pb-fill"></div><div class="bar-dot" id="pb-dot"></div></div>
+  <div class="pb-left">
       <div class="pb-cover" id="pb-cover" title="查看正在播放"><span data-icon="music"></span></div>
       <div class="pb-meta" id="pb-meta" title="查看正在播放">
         <div class="pb-title" id="pb-title">尚未播放</div>
@@ -234,7 +235,7 @@
       </div>
       <div class="pb-progress">
         <span id="pb-now">0:00</span>
-        <div class="bar" id="pb-bar" role="slider" aria-label="播放进度" tabindex="0"><div class="bar-fill" id="pb-fill"></div><div class="bar-dot" id="pb-dot"></div></div>
+        <span class="pb-slash">/</span>
         <span id="pb-len">0:00</span>
       </div>
     </div>

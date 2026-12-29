@@ -945,3 +945,74 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
 .quality-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--txt-dim); margin-top: 4px; }
 .quality-row select { padding: 3px 6px; font-size: 11px; border-radius: 7px; max-width: 160px; }
 .now-meta .quality-row { justify-content: center; margin-top: 8px; }
+
+/* ================= 自定义滑杆（音量 / 亚克力强度） ================= */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: none;
+}
+input[type="range"]:focus { box-shadow: none; }
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--fill, 50%),
+    var(--line) var(--fill, 50%),
+    var(--line) 100%
+  );
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+  transition: transform .12s ease;
+}
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+}
+.pb-right input[type=range] { flex: 1; min-width: 96px; accent-color: unset; }
+#set-glass { width: 100%; accent-color: unset; }
+
+/* ================= 播放条上边界进度条（酷狗风格） ================= */
+.playbar { position: relative; }
+.playbar > .bar {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: 3px; border-radius: 0;
+  background: transparent;
+  z-index: 6;
+}
+.playbar > .bar .bar-fill { border-radius: 0; height: 100%; }
+.playbar > .bar .bar-dot { display: none; }
+.playbar > .bar:hover { height: 6px; }
+.pb-progress { justify-content: center; gap: 5px; }
+.pb-slash { color: var(--txt-mute); }

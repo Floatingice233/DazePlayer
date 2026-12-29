@@ -9,7 +9,7 @@ import * as store from './lib/store.mjs';
 import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs } from './lib/ffmpeg.mjs';
 import { getStreamSpec, probeSource, getWaveform, invalidate, listQualities, defaultQualityPreference } from './lib/media.mjs';
 import { PROVIDERS, detectProvider, resolveUrl, canonicalUrl } from './lib/providers/index.mjs';
-import { parseLyrics, toLrc, fitToClip, fetchBilibiliSubtitle } from './lib/lyrics.mjs';
+import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics } from './lib/lyrics.mjs';
 import { createJob, getJob, finishJob } from './lib/jobs.mjs';
 import { transcribeTrack, asrStatus } from './lib/asr.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
@@ -591,14 +591,13 @@ async function route(req, res) {
       // 从 B站字幕源抓一份，并自动对齐到当前片段
       if (sub2 === 'fetch' && method === 'POST') {
         const cfg = loadConfig();
-        if (track.source?.type !== 'bilibili') throw new Error('只有 B站 音源能直接抓字幕');
-        const got = await fetchBilibiliSubtitle(track.source, cfg.bilibiliCookie);
+        const got = await fetchOnlineLyrics(track, cfg);
         const lines = fitToClip(got.lines, track.start, clipLength);
-        if (!lines.length) throw new Error('字幕时间全部落在片段之外（这段可能没人说话）');
+        if (!lines.length) throw new Error('歌词的时间全部落在片段之外');
         const lyrics = {
-          source: 'bilibili',
-          lan: got.lan,
-          lanDoc: got.lanDoc,
+          source: got.source || 'online',
+          lan: got.lan || '',
+          lanDoc: got.lanDoc || '',
           lines,
           updatedAt: new Date().toISOString(),
         };

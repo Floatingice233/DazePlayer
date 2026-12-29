@@ -645,12 +645,25 @@ async function toggleFavorite(id) {
 
 /* ---------------- 播放 ---------------- */
 
+/** 给 range 滑杆画上已填充进度（配合 CSS 的 --fill 变量） */
+function paintRange(input) {
+  if (!input) return;
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const val = Number(input.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  input.style.setProperty('--fill', `${Math.max(0, Math.min(100, pct))}%`);
+}
+
 function setVolume(v) {
   state.volume = Math.max(0, Math.min(1, Number(v) || 0));
   edAudio.volume = state.volume;
   libAudio.volume = state.volume;
   const slider = $('#vol');
-  if (slider) slider.value = String(Math.round(state.volume * 100));
+  if (slider) {
+    slider.value = String(Math.round(state.volume * 100));
+    paintRange(slider);
+  }
   localStorage.setItem('xj.volume', String(state.volume));
   const ico = $('#vol-ico');
   if (ico) ico.innerHTML = window.iconHtml(state.volume === 0 ? 'volumeMute' : state.volume < 0.5 ? 'volumeLow' : 'volume');
@@ -825,7 +838,7 @@ function renderNowView() {
   box.innerHTML = '';
   if (!t?.lyrics?.lines?.length) {
     box.appendChild(
-      el('div', 'lyr-empty', '这首歌还没有歌词。<br>在曲目中点击「编辑」，即可抓取 B站字幕、运行本地识别，或粘贴 LRC / SRT。'),
+      el('div', 'lyr-empty', '这首歌还没有歌词。<br>在曲目中点击「编辑」，即可获取在线歌词、运行本地识别，或粘贴 LRC / SRT。'),
     );
     return;
   }
@@ -1473,12 +1486,30 @@ async function saveTrack() {
       });
       ed.trackId = track.id;
       toast('已保存到曲库');
+      // 音乐平台来源：保存后顺手抓一次在线歌词
+      if (['netease', 'qq', 'kugou'].includes(ed.source?.type)) {
+        autoFetchLyrics(track.id);
+      }
     }
     await loadLibrary();
     await refreshLyricsPanel();
     notifyLibraryChanged();
   } catch (e) {
     toast(e.message, true);
+  }
+}
+
+/** 保存后自动抓在线歌词（静默，失败不打扰） */
+async function autoFetchLyrics(trackId) {
+  try {
+    const r = await api(`/api/tracks/${trackId}/lyrics/fetch`, { method: 'POST' });
+    if (!r?.lyrics?.lines?.length) return;
+    await loadLibrary();
+    await refreshLyricsPanel();
+    notifyLibraryChanged();
+    toast(`已自动填入歌词（${r.lyrics.lines.length} 行）`);
+  } catch {
+    /* 没有歌词就算了 */
   }
 }
 
@@ -1789,13 +1820,23 @@ async function refreshLyricsPanel() {
     if (!text.value.trim()) text.value = toLrcText(lines);
   } else {
     status.textContent = '';
-    preview.textContent = '该曲目还没有歌词。可以抓取 B站字幕、运行本地识别，或粘贴 LRC / SRT。';
+    preview.textContent = '该曲目还没有歌词。可以获取在线歌词、运行本地识别，或粘贴 LRC / SRT。';
     if (!text.value.trim()) text.value = '';
   }
 }
 
 function lyricSourceLabel(s) {
-  return { bilibili: 'B站字幕', asr: '本地识别', manual: '手动', import: '导入' }[s] || '未知';
+  return (
+    {
+      bilibili: 'B站字幕',
+      netease: '网易云歌词',
+      qq: 'QQ 音乐歌词',
+      kugou: '酷狗歌词',
+      asr: '本地识别',
+      manual: '手动',
+      import: '导入',
+    }[s] || '在线歌词'
+  );
 }
 
 function escapeHtml(s) {
@@ -1815,17 +1856,17 @@ function toLrcText(lines) {
 async function fetchLyricsFromBilibili() {
   const ed = state.ed;
   if (!ed.trackId) {
-    toast('请先保存为歌曲，再为该曲目抓取字幕', true);
+    toast('请先保存为歌曲，再为该曲目获取歌词', true);
     return;
   }
   const status = $('#lyr-status');
-  status.textContent = '正在抓字幕…';
+  status.textContent = '正在获取歌词…';
   try {
     const r = await api(`/api/tracks/${ed.trackId}/lyrics/fetch`, { method: 'POST' });
-    status.textContent = `拿到 ${r.lyrics.lines.length} 行（${r.lyrics.lanDoc || r.lyrics.lan || '字幕'}）`;
+    status.textContent = `拿到 ${r.lyrics.lines.length} 行（${r.lyrics.lanDoc || r.lyrics.lan || '歌词'}）`;
     await loadLibrary();
     await refreshLyricsPanel();
-    toast('字幕已对齐到当前片段，可在下方核对');
+    toast('歌词已对齐到当前片段，可在下方核对');
   } catch (e) {
     status.textContent = '';
     toast(e.message, true);
@@ -1957,7 +1998,10 @@ function applyGlass(value) {
   root.style.setProperty('--glass-alpha-photo', `${Math.round(88 - s * 64)}%`);
   localStorage.setItem('xj.glass', String(Math.round(pct)));
   const range = $('#set-glass');
-  if (range) range.value = String(Math.round(pct));
+  if (range) {
+    range.value = String(Math.round(pct));
+    paintRange(range);
+  }
   const label = $('#set-glass-val');
   if (label) label.textContent = `${Math.round(pct)}%`;
 }

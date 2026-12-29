@@ -16,7 +16,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-win-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const child = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-  '--no-first-run', '--disable-gpu', '--window-size=1440,900', '--hide-scrollbars', 'about:blank',
+  '--no-first-run', '--disable-gpu', '--autoplay-policy=no-user-gesture-required', '--window-size=1440,900', '--hide-scrollbars', 'about:blank',
 ], { stdio: 'ignore', windowsHide: true });
 
 let ws;
@@ -61,6 +61,13 @@ async function main() {
   let shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(`${PREFIX}-library.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-library.png`);
+
+  // 播放一首：截一下顶边进度条 + 音量滑杆
+  await send('Runtime.evaluate', { expression: `document.querySelector('#track-table .tr')?.click()` });
+  await sleep(2600);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-library-playing.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-library-playing.png`);
 
   // 开了图片背景 + 亚克力的样子
   await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo')` });
