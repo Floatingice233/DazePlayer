@@ -60,7 +60,7 @@ async function main() {
   await send('Runtime.evaluate', {
     expression: `openDialog({
       title: '从曲库移除',
-      message: '将移除<b>《晴天（原唱 周杰伦）》</b>，并同时移出所有歌单。<br>已导出到本地的音频文件不会被删除。',
+      message: '同时移出所有歌单，本地文件不受影响。',
       confirmText: '移除',
       cancelText: '取消',
       danger: true
@@ -102,6 +102,32 @@ async function main() {
   const setOut = OUT.replace(/\.png$/, '-settings.png');
   fs.writeFileSync(setOut, Buffer.from(shot3.data, 'base64'));
   console.log('📸', setOut);
+
+  // 设置里的「外观」与「音源与音质」两页
+  for (const [tab, suffix] of [['appearance', 'settings-appearance'], ['source', 'settings-source']]) {
+    await send('Runtime.evaluate', { expression: `switchSettingsTab('${tab}')`, awaitPromise: false });
+    await sleep(500);
+    const s = await send('Page.captureScreenshot', { format: 'png' });
+    const out = OUT.replace(/\.png$/, `-${suffix}.png`);
+    fs.writeFileSync(out, Buffer.from(s.data, 'base64'));
+    console.log('📸', out);
+  }
+
+  // 换一个主题色（紫色）截一张，确认配色生效后再还原成海蓝
+  await send('Runtime.evaluate', {
+    expression: `(async () => {
+      document.querySelector('#btn-close-settings').click();
+      applyAccent('purple');
+      return 1;
+    })()`,
+    awaitPromise: true,
+  });
+  await sleep(700);
+  const themed = await send('Page.captureScreenshot', { format: 'png' });
+  const themedOut = OUT.replace(/\.png$/, '-theme-purple.png');
+  fs.writeFileSync(themedOut, Buffer.from(themed.data, 'base64'));
+  console.log('📸', themedOut);
+  await send('Runtime.evaluate', { expression: `applyAccent('blue')`, awaitPromise: true });
 }
 
 try {

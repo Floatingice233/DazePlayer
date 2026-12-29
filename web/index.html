@@ -100,6 +100,10 @@
           </div>
           <div class="meta-right">
             <div class="dur" id="dur-label">—</div>
+            <div class="quality-row" title="这条音源的可用音质">
+              <span>音质</span>
+              <select id="quality-select" aria-label="音质"></select>
+            </div>
           </div>
         </div>
 
@@ -199,10 +203,14 @@
 
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
       <div class="now-cover" id="now-cover"><span data-icon="music"></span></div>
-      <div class="now-meta">
-        <h2 id="now-title">尚未播放</h2>
-        <div class="now-artist" id="now-artist"></div>
+    <div class="now-meta">
+      <h2 id="now-title">尚未播放</h2>
+      <div class="now-artist" id="now-artist"></div>
+      <div class="quality-row" id="now-quality-row">
+        <span>音质</span>
+        <select id="now-quality" aria-label="音质"></select>
       </div>
+    </div>
       <div class="now-lyrics" id="now-lyrics"></div>
     </section>
   </main>
@@ -249,83 +257,147 @@
 <div id="dialog-host" class="dialog-host hidden"></div>
 
 <div id="settings-modal" class="dialog-host hidden">
-  <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-label="设置">
-    <div class="dialog-head">
-      <span class="dialog-ico" data-icon="gear"></span>
-      <div class="dialog-title">设置</div>
-    </div>
-    <div class="dialog-body">
-      <div class="field-row">
-        <div class="field">
-          <label for="set-theme">主题</label>
-          <select id="set-theme">
-            <option value="auto">跟随系统</option>
-            <option value="dark">深色</option>
-            <option value="light">浅色</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="set-closetray">关闭窗口时</label>
-          <select id="set-closetray">
-            <option value="tray">缩到托盘继续播放</option>
-            <option value="quit">直接退出</option>
-          </select>
-        </div>
+  <div class="settings-dialog" role="dialog" aria-modal="true" aria-label="设置">
+    <aside class="settings-side">
+      <div class="settings-side-title">设置</div>
+      <nav class="settings-nav">
+        <button class="set-tab active" data-tab="general"><span data-icon="gear"></span>通用</button>
+        <button class="set-tab" data-tab="appearance"><span data-icon="image"></span>外观</button>
+        <button class="set-tab" data-tab="source"><span data-icon="music"></span>音源与音质</button>
+        <button class="set-tab" data-tab="lyrics"><span data-icon="lyrics"></span>歌词与识别</button>
+        <button class="set-tab" data-tab="about"><span data-icon="info"></span>关于</button>
+      </nav>
+    </aside>
+    <div class="settings-main">
+      <div class="settings-top">
+        <button id="btn-open-config" class="ghost small">打开配置文件</button>
+        <button id="btn-close-settings" class="tb-btn" title="关闭" aria-label="关闭"><span data-icon="winClose"></span></button>
       </div>
-      <div class="field">
-        <label for="set-dir">下载目录</label>
-        <input id="set-dir" spellcheck="false" />
+      <div class="settings-panels">
+        <section class="settings-panel" data-panel="general">
+          <div class="field-row">
+            <div class="field">
+              <label for="set-theme">主题</label>
+              <select id="set-theme">
+                <option value="auto">跟随系统</option>
+                <option value="dark">深色</option>
+                <option value="light">浅色</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-closetray">关闭窗口时</label>
+              <select id="set-closetray">
+                <option value="tray">缩到托盘继续播放</option>
+                <option value="quit">直接退出</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="set-dir">下载目录</label>
+            <input id="set-dir" spellcheck="false" />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="set-format">导出格式</label>
+              <select id="set-format">
+                <option value="m4a">m4a</option>
+                <option value="mp3">mp3</option>
+                <option value="flac">flac</option>
+                <option value="wav">wav</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-mode">切法</label>
+              <select id="set-mode">
+                <option value="fast">快速</option>
+                <option value="exact">精确</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-panel hidden" data-panel="appearance">
+          <div class="field">
+            <label>主题色</label>
+            <div class="swatches" id="set-accent">
+              <button class="swatch" data-color="blue"><i style="--sw:#3b82f6"></i>海蓝</button>
+              <button class="swatch" data-color="cyan"><i style="--sw:#06b6d4"></i>青色</button>
+              <button class="swatch" data-color="green"><i style="--sw:#22c55e"></i>绿色</button>
+              <button class="swatch" data-color="purple"><i style="--sw:#a855f7"></i>紫色</button>
+              <button class="swatch" data-color="orange"><i style="--sw:#f59e0b"></i>橙色</button>
+              <button class="swatch" data-color="pink"><i style="--sw:#ec4899"></i>粉色</button>
+            </div>
+            <div class="field-hint">同时改变窗口与托盘图标配色。</div>
+          </div>
+          <div class="field">
+            <label for="set-glass">亚克力强度<span class="field-val" id="set-glass-val">60%</span></label>
+            <input id="set-glass" type="range" min="0" max="100" step="5" value="60" />
+          </div>
+          <div class="field">
+            <label for="set-bg">界面背景</label>
+            <div class="field-inline">
+              <select id="set-bg">
+                <option value="none">无</option>
+                <option value="photo">图片（亚克力）</option>
+              </select>
+              <button id="btn-pick-bg" class="ghost small">选择图片</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-panel hidden" data-panel="source">
+          <div class="field">
+            <label for="set-quality">默认音质</label>
+            <select id="set-quality">
+              <option value="auto">自动（最高可用）</option>
+              <option value="lossless">优先无损</option>
+              <option value="high">优先高品质（320k）</option>
+              <option value="standard">优先标准（128k）</option>
+            </select>
+            <div class="field-hint">保存歌曲时会用这里的偏好预选，单曲还能单独改。</div>
+          </div>
+          <div class="field">
+            <label for="set-cookie">B站 Cookie</label>
+            <input id="set-cookie" spellcheck="false" placeholder="SESSDATA=…" />
+            <div class="field-hint">读 AI 字幕、拿更高码率音轨时需要。</div>
+          </div>
+          <div class="field">
+            <label for="set-netease-cookie">网易云 Cookie</label>
+            <input id="set-netease-cookie" spellcheck="false" placeholder="MUSIC_U=…" />
+            <div class="field-hint">登录后可能拿到 320k / 无损，以及会员曲目。</div>
+          </div>
+          <div class="field">
+            <label for="set-qq-cookie">QQ 音乐 Cookie</label>
+            <input id="set-qq-cookie" spellcheck="false" placeholder="uin=…; qm_keyst=…" />
+            <div class="field-hint">登录后可能拿到 320k / 无损，以及会员曲目。</div>
+          </div>
+          <div class="field">
+            <label for="set-kugou-cookie">酷狗 Cookie</label>
+            <input id="set-kugou-cookie" spellcheck="false" placeholder="t=…; userid=…" />
+            <div class="field-hint">可留空；部分曲目需要。</div>
+          </div>
+          <div class="field-hint">Cookie 只保存在本机的 config.json，不会上传。</div>
+        </section>
+
+        <section class="settings-panel hidden" data-panel="lyrics">
+          <div class="field">
+            <label for="set-asrmodel">识别模型</label>
+            <select id="set-asrmodel">
+              <option value="tiny">tiny — 75 MB</option>
+              <option value="base">base — 141 MB</option>
+              <option value="small">small — 466 MB</option>
+            </select>
+            <div class="field-hint">模型越大越准，占用内存和耗时也越高。</div>
+          </div>
+        </section>
+
+        <section class="settings-panel hidden" data-panel="about">
+          <div class="env-line" id="set-env"></div>
+        </section>
       </div>
-      <div class="field">
-        <label for="set-glass">亚克力强度<span class="field-val" id="set-glass-val">60%</span></label>
-        <input id="set-glass" type="range" min="0" max="100" step="5" value="60" />
+      <div class="settings-foot">
+        <button id="btn-save-settings" class="primary">保存</button>
       </div>
-      <div class="field">
-        <label for="set-bg">界面背景</label>
-        <div class="field-inline">
-          <select id="set-bg">
-            <option value="none">无</option>
-            <option value="photo">图片（亚克力）</option>
-          </select>
-          <button id="btn-pick-bg" class="ghost small">选择图片</button>
-        </div>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label for="set-format">导出格式</label>
-          <select id="set-format">
-            <option value="m4a">m4a</option>
-            <option value="mp3">mp3</option>
-            <option value="flac">flac</option>
-            <option value="wav">wav</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="set-mode">切法</label>
-          <select id="set-mode">
-            <option value="fast">快速</option>
-            <option value="exact">精确</option>
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label for="set-cookie">B站 Cookie</label>
-        <input id="set-cookie" spellcheck="false" placeholder="SESSDATA=…" />
-        <div class="field-hint">仅用于读取 B站 AI 字幕。</div>
-      </div>
-      <div class="field">
-        <label for="set-asrmodel">识别模型</label>
-        <select id="set-asrmodel">
-          <option value="tiny">tiny — 75 MB</option>
-          <option value="base">base — 141 MB</option>
-          <option value="small">small — 466 MB</option>
-        </select>
-      </div>
-      <div class="env-line" id="set-env"></div>
-    </div>
-    <div class="dialog-foot">
-      <button id="btn-close-settings" class="ghost">关闭</button>
-      <button id="btn-save-settings" class="primary">保存</button>
     </div>
   </div>
 </div>

@@ -129,7 +129,7 @@ async function main() {
 
   // 设置弹窗（同一个对话框体系）
   const settings = await evalJs(`(async () => {
-    document.querySelector('#btn-settings').click();
+    document.querySelector('#tb-settings').click();
     await new Promise(r => setTimeout(r, 1000));
     const shown = !document.querySelector('#settings-modal').classList.contains('hidden');
     const hasFields = !!document.querySelector('#set-dir') && !!document.querySelector('#set-asrmodel');
@@ -147,7 +147,7 @@ async function main() {
   // 主题入口在设置里
   const themeBefore = await evalJs(`document.documentElement.dataset.theme`);
   const themeAfter = await evalJs(`(async () => {
-    document.querySelector('#btn-settings').click();
+    document.querySelector('#tb-settings').click();
     await new Promise(r => setTimeout(r, 900));
     const sel = document.querySelector('#set-theme');
     const options = [...sel.options].map(o => o.value);
@@ -195,6 +195,14 @@ async function main() {
     sourceBar: !!document.querySelector('#editor-window .source-bar'),
   })`);
   check('编辑窗口载入曲目', ed.visible && ed.peaks > 0 && ed.sourceBar, `${ed.mode} / 波形 ${ed.peaks}`);
+
+  // 音质下拉框：应列出至少一档，并且默认选中最高档
+  const quality = await evalJs(`({
+    count: document.querySelector('#quality-select')?.options.length || 0,
+    value: document.querySelector('#quality-select')?.value || '',
+    label: document.querySelector('#quality-select')?.selectedOptions[0]?.textContent || '',
+  })`);
+  check('编辑窗口音质选择', quality.count >= 1 && Boolean(quality.value), `${quality.count} 档 / 当前 ${quality.label}`);
   await evalJs(`document.querySelector('#btn-lyrics').click()`);
   await sleep(500);
   await evalJs(`(() => {

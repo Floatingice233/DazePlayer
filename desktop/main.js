@@ -98,7 +98,7 @@ function createWindow(url) {
     backgroundColor: '#0d0e12',
     autoHideMenuBar: true,
     title: '听懵你',
-    icon: path.join(APP_DIR, 'icon.ico'),
+    icon: iconPath(),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -194,7 +194,7 @@ function createEditorWindow(trackId = '') {
     backgroundColor: '#0d0e12',
     autoHideMenuBar: true,
     title: '听懵你 · 编辑',
-    icon: path.join(APP_DIR, 'icon.ico'),
+    icon: iconPath(),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -227,6 +227,24 @@ function readSetting(key, fallback) {
     return raw[key] === undefined ? fallback : raw[key];
   } catch {
     return fallback;
+  }
+}
+
+/** 按主题色取图标文件；没有对应配色就退回默认蓝色 */
+function iconPath(color) {
+  const c = color || readSetting('themeColor', 'blue');
+  const p = path.join(APP_DIR, 'icons', `icon-${c}.ico`);
+  return fs.existsSync(p) ? p : path.join(APP_DIR, 'icon.ico');
+}
+
+/** 运行中切换主题色：主窗口、编辑窗口、托盘图标一起换 */
+function updateIcons(color) {
+  const p = iconPath(color);
+  if (win && !win.isDestroyed()) win.setIcon(p);
+  if (editorWin && !editorWin.isDestroyed()) editorWin.setIcon(p);
+  if (tray) {
+    let image = nativeImage.createFromPath(p);
+    if (!image.isEmpty()) tray.setImage(image.resize({ width: 16, height: 16 }));
   }
 }
 
@@ -270,8 +288,7 @@ function updateTrayMenu(state = {}) {
 
 function setupTray() {
   if (tray) return;
-  const iconPath = path.join(APP_DIR, 'icon.ico');
-  let image = nativeImage.createFromPath(iconPath);
+  let image = nativeImage.createFromPath(iconPath());
   if (!image.isEmpty()) image = image.resize({ width: 16, height: 16 });
   tray = new Tray(image);
   updateTrayMenu({ playing: false });
@@ -478,6 +495,19 @@ function setupIpc() {
     } catch (e) {
       return { ok: false, error: e.message };
     }
+  });
+
+  // 设置里「打开配置文件」：用系统默认编辑器打开 config.json
+  ipcMain.handle('config:open', async () => {
+    const file = path.join(userDirPath, 'config.json');
+    const err = await shell.openPath(file);
+    return { ok: !err, error: err || '' };
+  });
+
+  // 切换主题色时同步换掉窗口与托盘图标
+  ipcMain.handle('theme:set', (_evt, color) => {
+    updateIcons(String(color || 'blue'));
+    return { ok: true };
   });
 
 }

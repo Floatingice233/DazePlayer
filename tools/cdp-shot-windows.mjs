@@ -86,6 +86,17 @@ async function main() {
   shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(`${PREFIX}-editor.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-editor.png`);
+
+  // 载入一首歌的编辑窗口（能看到音质下拉框）
+  const lib = await (await fetch(`${APP}/api/library`)).json();
+  const firstId = lib.tracks?.[0]?.id;
+  if (firstId) {
+    await send('Page.navigate', { url: `${APP}/?win=editor&track=${encodeURIComponent(firstId)}` });
+    await sleep(3200);
+    shot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(`${PREFIX}-editor-track.png`, Buffer.from(shot.data, 'base64'));
+    console.log('📸', `${PREFIX}-editor-track.png`);
+  }
 }
 
 try {

@@ -36,6 +36,8 @@ const state = {
     end: 0,
     trackId: null,
     loop: false,
+    quality: 'auto',
+    qualities: [],
   },
   drag: null,
 };
@@ -71,10 +73,74 @@ function applyTheme(pref = 'auto', persist = true) {
   const theme = resolveTheme(pref);
   document.documentElement.dataset.theme = theme;
   if (persist) localStorage.setItem('xj.theme', pref);
+  applyAccent(accentColor, false);
   themeColors = readThemeColors();
   const sel = $('#set-theme');
   if (sel) sel.value = pref;
   if (!$('#editor')?.classList.contains('hidden')) drawWave();
+}
+
+/* ---------------- 主题色 ---------------- */
+
+const PALETTES = {
+  blue: {
+    name: '海蓝',
+    dark: { accent: '#3b82f6', strong: '#1d4ed8', accent2: '#38bdf8', soft: 'rgba(59,130,246,.16)', row: '#101d33', sel: '#3b82f6', head: '#7dd3fc', shadow: 'rgba(59,130,246,.30)' },
+    light: { accent: '#2563eb', strong: '#1e40af', accent2: '#0ea5e9', soft: 'rgba(37,99,235,.10)', row: '#e4edff', sel: '#2563eb', head: '#0284c7', shadow: 'rgba(37,99,235,.25)' },
+  },
+  cyan: {
+    name: '青色',
+    dark: { accent: '#06b6d4', strong: '#0e7490', accent2: '#22d3ee', soft: 'rgba(6,182,212,.16)', row: '#0b2730', sel: '#06b6d4', head: '#67e8f9', shadow: 'rgba(6,182,212,.28)' },
+    light: { accent: '#0891b2', strong: '#155e75', accent2: '#06b6d4', soft: 'rgba(8,145,178,.10)', row: '#dff5fa', sel: '#0891b2', head: '#0e7490', shadow: 'rgba(8,145,178,.24)' },
+  },
+  green: {
+    name: '绿色',
+    dark: { accent: '#22c55e', strong: '#15803d', accent2: '#4ade80', soft: 'rgba(34,197,94,.16)', row: '#0d2417', sel: '#22c55e', head: '#86efac', shadow: 'rgba(34,197,94,.26)' },
+    light: { accent: '#16a34a', strong: '#166534', accent2: '#22c55e', soft: 'rgba(22,163,74,.10)', row: '#e2f5e9', sel: '#16a34a', head: '#15803d', shadow: 'rgba(22,163,74,.22)' },
+  },
+  purple: {
+    name: '紫色',
+    dark: { accent: '#a855f7', strong: '#7e22ce', accent2: '#c084fc', soft: 'rgba(168,85,247,.16)', row: '#1e1335', sel: '#a855f7', head: '#d8b4fe', shadow: 'rgba(168,85,247,.28)' },
+    light: { accent: '#9333ea', strong: '#6b21a8', accent2: '#a855f7', soft: 'rgba(147,51,234,.10)', row: '#f0e6ff', sel: '#9333ea', head: '#7e22ce', shadow: 'rgba(147,51,234,.24)' },
+  },
+  orange: {
+    name: '橙色',
+    dark: { accent: '#f59e0b', strong: '#b45309', accent2: '#fbbf24', soft: 'rgba(245,158,11,.16)', row: '#2a1d08', sel: '#f59e0b', head: '#fde68a', shadow: 'rgba(245,158,11,.26)' },
+    light: { accent: '#d97706', strong: '#92400e', accent2: '#f59e0b', soft: 'rgba(217,119,6,.10)', row: '#fdf0dc', sel: '#d97706', head: '#b45309', shadow: 'rgba(217,119,6,.22)' },
+  },
+  pink: {
+    name: '粉色',
+    dark: { accent: '#ec4899', strong: '#be185d', accent2: '#f472b6', soft: 'rgba(236,72,153,.16)', row: '#2c1020', sel: '#ec4899', head: '#f9a8d4', shadow: 'rgba(236,72,153,.26)' },
+    light: { accent: '#db2777', strong: '#9d174d', accent2: '#ec4899', soft: 'rgba(219,39,119,.10)', row: '#fde4ef', sel: '#db2777', head: '#be185d', shadow: 'rgba(219,39,119,.22)' },
+  },
+};
+
+let accentColor = 'blue';
+
+function applyAccent(colorId, persist = true) {
+  const id = PALETTES[colorId] ? colorId : 'blue';
+  accentColor = id;
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  const p = PALETTES[id][theme];
+  const root = document.documentElement.style;
+  root.setProperty('--accent', p.accent);
+  root.setProperty('--accent-strong', p.strong);
+  root.setProperty('--accent-2', p.accent2);
+  root.setProperty('--accent-soft', p.soft);
+  root.setProperty('--row-active', p.row);
+  root.setProperty('--wave-bar-sel', p.sel);
+  root.setProperty('--wave-playhead', p.head);
+  root.setProperty('--accent-shadow', p.shadow);
+  if (persist) localStorage.setItem('xj.accent', id);
+  document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === id));
+  themeColors = readThemeColors();
+  if (!$('#editor')?.classList.contains('hidden')) drawWave();
+}
+
+function setAccent(colorId) {
+  applyAccent(colorId);
+  api('/api/config', { method: 'POST', body: { themeColor: colorId } }).catch(() => {});
+  window.daze?.theme?.set?.(colorId);
 }
 
 const MODES = [
@@ -509,6 +575,7 @@ function renderList() {
       ev.preventDefault();
       showMenu(ev.clientX, ev.clientY, [
         { label: '播放', action: () => playTrack(t) },
+        { label: '音质', action: () => openQualityMenu(t, ev.clientX, ev.clientY) },
         { label: t.favorite ? '取消喜欢' : '喜欢', action: () => toggleFavorite(t.id) },
         { label: '加入歌单…', action: () => addToPlaylistMenu(t, ev.clientX, ev.clientY) },
         { label: '编辑', action: () => editTrack(t.id) },
@@ -750,7 +817,9 @@ function renderNowView() {
     img.src = coverUrl(t.cover);
     img.onerror = () => img.remove();
     cover.appendChild(img);
-  } else cover.textContent = '♪';
+  } else cover.innerHTML = window.iconHtml('music');
+
+  renderNowQuality(t);
 
   const box = $('#now-lyrics');
   box.innerHTML = '';
@@ -769,6 +838,87 @@ function renderNowView() {
     box.appendChild(node);
   });
   highlightLyric(state.lyricIndex, true);
+}
+
+async function renderNowQuality(track) {
+  const sel = $('#now-quality');
+  const row = $('#now-quality-row');
+  if (!sel || !row) return;
+  if (!track) {
+    row.classList.add('hidden');
+    return;
+  }
+  row.classList.remove('hidden');
+  let qualities = track.qualities || [];
+  if (!qualities.length) {
+    const res = await fetchQualities(track.source);
+    qualities = res.qualities;
+    if (qualities.length) {
+      track.qualities = qualities;
+      api(`/api/tracks/${track.id}`, { method: 'PATCH', body: { qualities } }).catch(() => {});
+    }
+  }
+  // 当前正在播放的歌可能已经切换过，重新读一次
+  const cur = currentTrack();
+  if (cur && cur.id !== track.id) return;
+  const current = cur?.quality || track.quality || 'auto';
+  const shown = current === 'auto' ? resolveQualityId(qualities, 'auto') : current;
+  fillQualitySelect(sel, qualities, shown);
+}
+
+/** 曲目右键菜单里的「音质」子菜单 */
+async function openQualityMenu(track, x, y) {
+  let qualities = track.qualities || [];
+  if (!qualities.length) {
+    const res = await fetchQualities(track.source);
+    qualities = res.qualities;
+    if (qualities.length) {
+      track.qualities = qualities;
+      api(`/api/tracks/${track.id}`, { method: 'PATCH', body: { qualities } }).catch(() => {});
+    }
+  }
+  const items = qualities.length
+    ? qualities.map((q) => ({
+        label: `${q.label}${track.quality === q.id ? '（当前）' : ''}`,
+        action: () => changeTrackQuality(track, q.id),
+      }))
+    : [{ label: '只有默认音质', action: () => {} }];
+  items.push({ label: `自动（最高可用）${track.quality === 'auto' ? '（当前）' : ''}`, action: () => changeTrackQuality(track, 'auto') });
+  showMenu(x, y, items);
+}
+
+async function changeTrackQuality(track, qualityId) {
+  try {
+    const { track: updated } = await api(`/api/tracks/${track.id}`, { method: 'PATCH', body: { quality: qualityId } });
+    track.quality = updated.quality;
+    const q = (track.qualities || []).find((x) => x.id === qualityId);
+    toast(`音质：${q ? q.label : '自动（最高可用）'}`);
+    if (state.activeId === track.id) reloadActiveQuality();
+    renderNowView();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+/** 切换当前播放曲目的音质，并保持播放位置 */
+function reloadActiveQuality() {
+  const t = currentTrack();
+  if (!t || !libAudio.src) return;
+  const pos = libAudio.currentTime || t.start || 0;
+  const wasPlaying = !libAudio.paused;
+  libAudio.src = `/api/stream/${t.id}?t=${Date.now()}`;
+  libAudio.addEventListener(
+    'loadedmetadata',
+    () => {
+      try {
+        libAudio.currentTime = pos;
+      } catch {
+        /* ignore */
+      }
+      if (wasPlaying) libAudio.play().catch(() => {});
+    },
+    { once: true },
+  );
 }
 
 function highlightLyric(index, force = false) {
@@ -830,7 +980,106 @@ async function openFromUrl(raw) {
   }
 }
 
-async function openResolved(data) {
+/* ---------------- 音质 ---------------- */
+
+const LEVEL_RANK = { lossless: 3, high: 2, standard: 1 };
+
+function sortQualitiesClient(list) {
+  return [...(list || [])].sort((a, b) => {
+    const d = (LEVEL_RANK[b.level] || 0) - (LEVEL_RANK[a.level] || 0);
+    return d || (b.kbps || 0) - (a.kbps || 0);
+  });
+}
+
+/** 把「默认音质偏好」落到某个具体档位 id 上 */
+function resolveQualityId(qualities, pref) {
+  const sorted = sortQualitiesClient(qualities);
+  if (!sorted.length) return 'auto';
+  if (!pref || pref === 'auto') return sorted[0].id;
+  if (sorted.some((q) => q.id === pref)) return pref;
+  if (pref === 'lossless') return (sorted.find((q) => q.level === 'lossless') || sorted[0]).id;
+  if (pref === 'high') return (sorted.find((q) => q.level === 'high') || sorted[0]).id;
+  if (pref === 'standard') {
+    return ([...sorted].reverse().find((q) => q.level === 'standard') || sorted[sorted.length - 1]).id;
+  }
+  return sorted[0].id;
+}
+
+function fillQualitySelect(select, qualities, selectedId) {
+  if (!select) return;
+  select.innerHTML = '';
+  const sorted = sortQualitiesClient(qualities);
+  if (!sorted.length) {
+    const o = document.createElement('option');
+    o.value = 'auto';
+    o.textContent = '默认音质';
+    select.appendChild(o);
+    select.value = 'auto';
+    return;
+  }
+  for (const q of sorted) {
+    const o = document.createElement('option');
+    o.value = q.id;
+    o.textContent = q.label;
+    select.appendChild(o);
+  }
+  select.value = sorted.some((q) => q.id === selectedId) ? selectedId : sorted[0].id;
+}
+
+/** 拉取某条音源实际可用的音质档位 */
+async function fetchQualities(source) {
+  try {
+    const r = await api('/api/qualities', { method: 'POST', body: { source } });
+    return { qualities: sortQualitiesClient(r.qualities || []), defaultQuality: r.defaultQuality || 'auto', error: r.error || '' };
+  } catch (e) {
+    return { qualities: [], defaultQuality: 'auto', error: e.message };
+  }
+}
+
+/** 编辑窗口：检测可用音质并填充下拉框 */
+async function loadEditorQualities(source, preferred) {
+  const ed = state.ed;
+  ed.qualities = [];
+  const sel = $('#quality-select');
+  if (sel) {
+    sel.innerHTML = '<option value="auto">正在检测…</option>';
+    sel.disabled = true;
+  }
+  const res = await fetchQualities(source);
+  ed.qualities = res.qualities;
+  const pref = preferred || res.defaultQuality || 'auto';
+  ed.quality = resolveQualityId(ed.qualities, pref);
+  fillQualitySelect(sel, ed.qualities, ed.quality);
+  if (sel) sel.disabled = false;
+  if (res.error) toast(`音质检测失败：${res.error}`, true);
+  return ed.quality;
+}
+
+/** 切换编辑窗口的试听音质（保持当前位置） */
+function applyEditorQuality(qualityId) {
+  const ed = state.ed;
+  ed.quality = qualityId || 'auto';
+  const sel = $('#quality-select');
+  if (sel) sel.value = ed.quality;
+  if (!ed.token) return;
+  const pos = edAudio.currentTime || 0;
+  edAudio.pause();
+  edAudio.src = `/api/stream?src=${encodeURIComponent(ed.token)}&q=${encodeURIComponent(ed.quality)}`;
+  edAudio.addEventListener(
+    'loadedmetadata',
+    () => {
+      try {
+        edAudio.currentTime = Math.min(pos, edAudio.duration || pos);
+      } catch {
+        /* ignore */
+      }
+    },
+    { once: true },
+  );
+  edAudio.playbackRate = state.rate;
+}
+
+async function openResolved(data, opts = {}) {
   const ed = state.ed;
   ed.source = data.source;
   ed.meta = data.meta || {};
@@ -883,13 +1132,14 @@ async function openResolved(data) {
   }
 
   edAudio.pause();
-  edAudio.src = `/api/stream?src=${encodeURIComponent(ed.token)}`;
-  edAudio.currentTime = 0;
-  edAudio.playbackRate = state.rate;
-
+  edAudio.removeAttribute('src');
+  ed.quality = 'auto';
+  ed.qualities = [];
   refreshEditorUi();
   drawWave();
-  await loadWaveform();
+  // 音质检测与波形分析并行，互不阻塞
+  await Promise.all([loadEditorQualities(ed.source, opts.quality || null), loadWaveform()]);
+  applyEditorQuality(ed.quality);
 }
 
 async function loadWaveform() {
@@ -930,7 +1180,9 @@ function refreshEditorUi() {
   $('#sel-label').innerHTML = hasSel
     ? `<b>${fmt(ed.start, true)}</b> → <b>${fmt(ed.end, true)}</b> · 片段 <b>${fmt(ed.end - ed.start, true)}</b>`
     : '未选区段（在波形上拖一段）';
-  $('#btn-save').textContent = ed.trackId ? '💾 保存修改' : '💾 保存为歌曲';
+  // 按钮里有 SVG 图标，只改文字节点，别把图标覆盖掉
+  const saveText = [...$('#btn-save').childNodes].find((n) => n.nodeType === 3);
+  if (saveText) saveText.textContent = ed.trackId ? ' 保存修改' : ' 保存为歌曲';
   $('#btn-save').disabled = !hasSel || !ed.source;
   $('#btn-export').disabled = !hasSel || !ed.source;
 }
@@ -1190,7 +1442,15 @@ async function saveTrack() {
     if (ed.trackId) {
       const { track } = await api(`/api/tracks/${ed.trackId}`, {
         method: 'PATCH',
-        body: { title, artist, album, start: ed.start, end: ed.end },
+        body: {
+          title,
+          artist,
+          album,
+          start: ed.start,
+          end: ed.end,
+          quality: ed.quality,
+          qualities: ed.qualities,
+        },
       });
       ed.trackId = track.id;
     toast('已保存修改');
@@ -1207,6 +1467,8 @@ async function saveTrack() {
           start: ed.start,
           end: ed.end,
           duration: ed.duration,
+          quality: ed.quality,
+          qualities: ed.qualities,
         },
       });
       ed.trackId = track.id;
@@ -1248,6 +1510,7 @@ async function doExport() {
       format: $('#exp-format').value,
       mode: $('#exp-mode').value,
       dir: $('#exp-dir').value.trim() || undefined,
+      quality: ed.quality,
     };
     if (ed.trackId) body.trackId = ed.trackId;
     const out = await api('/api/export', { method: 'POST', body });
@@ -1309,12 +1572,15 @@ async function loadTrackIntoEditor(id) {
   try {
     const data = await api(`/api/tracks/${id}`);
     const t = data.track;
-    await openResolved({
-      provider: t.source.type,
-      source: t.source,
-      meta: { title: t.title, artist: t.artist, cover: t.cover, duration: t.duration, album: t.album },
-      srcToken: data.srcToken,
-    });
+    await openResolved(
+      {
+        provider: t.source.type,
+        source: t.source,
+        meta: { title: t.title, artist: t.artist, cover: t.cover, duration: t.duration, album: t.album },
+        srcToken: data.srcToken,
+      },
+      { quality: t.quality || 'auto' },
+    );
     state.ed.trackId = t.id;
     state.ed.start = t.start;
     state.ed.end = t.end;
@@ -1773,20 +2039,31 @@ async function openSettings() {
   $('#set-format').value = cfg.exportFormat || 'm4a';
   $('#set-mode').value = cfg.exportMode || 'fast';
   $('#set-cookie').value = cfg.bilibiliCookie || '';
+  $('#set-netease-cookie').value = cfg.neteaseCookie || '';
+  $('#set-qq-cookie').value = cfg.qqCookie || '';
+  $('#set-kugou-cookie').value = cfg.kugouCookie || '';
+  $('#set-quality').value = cfg.defaultQuality || 'auto';
   $('#set-asrmodel').value = cfg.asrModel || 'base';
   $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
   $('#set-theme').value = localStorage.getItem('xj.theme') || 'auto';
+  applyAccent(localStorage.getItem('xj.accent') || cfg.themeColor || 'blue', false);
   const health = await api('/api/health');
   const ff = health.ffmpeg?.ffmpeg ? `ffmpeg：${health.ffmpeg.ffmpeg}` : `ffmpeg 未就绪：${health.ffmpeg?.error || '未知'}`;
   const asr = health.asr?.ready ? '本地识别：已就绪' : '本地识别：未安装';
   const env = $('#set-env');
   env.innerHTML = '';
-  for (const line of [ff, asr, `数据目录：${health.dataDir || '—'}`]) {
+  for (const line of [`版本：${health.version || '1.0.0'}`, ff, asr, `数据目录：${health.dataDir || '—'}`]) {
     const row = document.createElement('div');
     row.textContent = line;
     env.appendChild(row);
   }
+  switchSettingsTab('general');
   $('#settings-modal').classList.remove('hidden');
+}
+
+function switchSettingsTab(tab) {
+  document.querySelectorAll('.set-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.settings-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
 }
 
 async function saveSettings() {
@@ -1798,12 +2075,18 @@ async function saveSettings() {
         exportFormat: $('#set-format').value,
         exportMode: $('#set-mode').value,
         bilibiliCookie: $('#set-cookie').value.trim(),
+        neteaseCookie: $('#set-netease-cookie').value.trim(),
+        qqCookie: $('#set-qq-cookie').value.trim(),
+        kugouCookie: $('#set-kugou-cookie').value.trim(),
+        defaultQuality: $('#set-quality').value,
+        themeColor: accentColor,
         asrModel: $('#set-asrmodel').value,
         closeToTray: $('#set-closetray').value !== 'quit',
       },
     });
     state.config = { ...state.config, ...config };
     applyTheme($('#set-theme').value);
+    applyAccent(accentColor);
     $('#settings-modal').classList.add('hidden');
     toast('设置已保存');
   } catch (e) {
@@ -2167,11 +2450,35 @@ function bindEvents() {
   $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
   $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
   $('#set-glass').addEventListener('input', (e) => applyGlass(e.target.value));
+  $('#quality-select').addEventListener('change', (e) => {
+    applyEditorQuality(e.target.value);
+    if (state.ed.trackId) {
+      api(`/api/tracks/${state.ed.trackId}`, { method: 'PATCH', body: { quality: state.ed.quality } }).catch(() => {});
+    }
+  });
+  $('#now-quality').addEventListener('change', (e) => {
+    const t = currentTrack();
+    if (t) changeTrackQuality(t, e.target.value);
+  });
   $('#settings-modal').addEventListener('mousedown', (e) => {
     if (e.target.id === 'settings-modal') $('#settings-modal').classList.add('hidden');
   });
   $('#btn-save-settings').addEventListener('click', saveSettings);
   $('#btn-close-settings').addEventListener('click', () => $('#settings-modal').classList.add('hidden'));
+  $('#btn-open-config').addEventListener('click', async () => {
+    try {
+      if (window.daze?.config?.open) await window.daze.config.open();
+      else toast('请在程序目录里打开 config.json', true);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+  document.querySelectorAll('.set-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchSettingsTab(btn.dataset.tab));
+  });
+  document.querySelectorAll('.swatch').forEach((btn) => {
+    btn.addEventListener('click', () => setAccent(btn.dataset.color));
+  });
 
   window.addEventListener('hashchange', () => {
     if (location.hash !== '#now') return;
@@ -2228,8 +2535,16 @@ async function boot() {
   if (window.hydrateIcons) window.hydrateIcons();
   applyMode();
   applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
+  applyAccent(localStorage.getItem('xj.accent') || 'blue', false);
   applyBg(localStorage.getItem('xj.bg') || 'none');
   applyGlass(localStorage.getItem('xj.glass') ?? 60);
+  // 本地没有记录时，以配置文件里的主题色为准（老版本用户从 config 读）
+  api('/api/config')
+    .then(({ config }) => {
+      state.config = { ...state.config, ...config };
+      if (!localStorage.getItem('xj.accent') && config.themeColor) applyAccent(config.themeColor, false);
+    })
+    .catch(() => {});
   setVolume(state.volume);
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;

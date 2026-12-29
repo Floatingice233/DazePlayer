@@ -7,7 +7,7 @@ import { loadConfig, saveConfig, ensureDirs, WEB_DIR, MEDIA_DIR, ROOT, CACHE_DIR
 import crypto from 'node:crypto';
 import * as store from './lib/store.mjs';
 import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs } from './lib/ffmpeg.mjs';
-import { getStreamSpec, probeSource, getWaveform, invalidate } from './lib/media.mjs';
+import { getStreamSpec, probeSource, getWaveform, invalidate, listQualities, defaultQualityPreference } from './lib/media.mjs';
 import { PROVIDERS, detectProvider, resolveUrl, canonicalUrl } from './lib/providers/index.mjs';
 import { parseLyrics, toLrc, fitToClip, fetchBilibiliSubtitle } from './lib/lyrics.mjs';
 import { createJob, getJob, finishJob } from './lib/jobs.mjs';
@@ -167,8 +167,8 @@ function sendFile(req, res, file, { downloadName, cache = 'no-cache' } = {}) {
   fs.createReadStream(file).pipe(res);
 }
 
-async function serveStream(req, res, source) {
-  let spec = await getStreamSpec(source);
+async function serveStream(req, res, source, quality) {
+  let spec = await getStreamSpec(source, quality);
   if (spec.file) {
     sendFile(req, res, spec.file);
     return;
@@ -184,7 +184,7 @@ async function serveStream(req, res, source) {
   let upstream = await forward(spec);
   if (upstream.status === 403 || upstream.status === 401 || upstream.status === 410) {
     invalidate(source);
-    spec = await getStreamSpec(source);
+    spec = await getStreamSpec(source, quality);
     upstream = await forward(spec);
   }
   if (!upstream.ok && upstream.status !== 206) {
@@ -355,6 +355,8 @@ function normalizeTrackInput(body) {
     playCount: 0,
     favorite: false,
     lyrics: null,
+    quality: String(body.quality || 'auto'),
+    qualities: Array.isArray(body.qualities) ? body.qualities.slice(0, 8) : [],
     localPath: body.localPath || '',
   };
 }
@@ -390,7 +392,8 @@ async function handleExport(body) {
   ].filter(Boolean).join(' - ') || 'clip';
   const outPath = uniquePath(dir, base, format);
 
-  const spec = await getStreamSpec(source);
+  const quality = body.quality || (track ? track.quality : 'auto') || 'auto';
+  const spec = await getStreamSpec(source, quality);
   const result = await exportClip({
     input: spec.file || spec.url,
     headers: spec.headers,
@@ -417,7 +420,7 @@ async function handleExport(body) {
   if (track) {
     store.update(track.id, { localPath: result.path, localSize: result.size });
   }
-  return { ok: true, file: result.path, size: result.size, format, mode, lrc: result.lrc || '' };
+  return { ok: true, file: result.path, size: result.size, format, mode, lrc: result.lrc || '', quality: spec.quality || '' };
 }
 
 async function handleUpload(req) {
@@ -442,6 +445,7 @@ async function route(req, res) {
     const bins = await resolveBinaries().then((b) => b).catch((e) => ({ error: e.message }));
     json(res, 200, {
       ok: true,
+      version: '1.0.0',
       ffmpeg: bins,
       asr: asrStatus(),
       downloadDir: cfg.downloadDir,
@@ -472,6 +476,11 @@ async function route(req, res) {
       if (['m4a', 'mp3', 'flac', 'wav'].includes(body.exportFormat)) patch.exportFormat = body.exportFormat;
       if (['fast', 'exact'].includes(body.exportMode)) patch.exportMode = body.exportMode;
       if (body.bilibiliCookie !== undefined) patch.bilibiliCookie = String(body.bilibiliCookie || '').trim();
+      if (body.neteaseCookie !== undefined) patch.neteaseCookie = String(body.neteaseCookie || '').trim();
+      if (body.qqCookie !== undefined) patch.qqCookie = String(body.qqCookie || '').trim();
+      if (body.kugouCookie !== undefined) patch.kugouCookie = String(body.kugouCookie || '').trim();
+      if (['auto', 'lossless', 'high', 'standard'].includes(body.defaultQuality)) patch.defaultQuality = body.defaultQuality;
+      if (['blue', 'cyan', 'green', 'purple', 'orange', 'pink'].includes(body.themeColor)) patch.themeColor = body.themeColor;
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
       const cfg = saveConfig(patch);
@@ -520,6 +529,25 @@ async function route(req, res) {
     const source = decodeSrc(url.searchParams.get('src'));
     const wave = await getWaveform(source);
     json(res, 200, { ok: true, ...wave });
+    return;
+  }
+
+  if (p === '/api/qualities' && method === 'POST') {
+    const body = await readJson(req);
+    if (!body.source || !body.source.type) throw new Error('缺少音源信息');
+    let qualities = [];
+    let error = '';
+    try {
+      qualities = await listQualities(body.source);
+    } catch (e) {
+      error = e.message || '无法获取可用音质';
+    }
+    json(res, 200, {
+      ok: true,
+      qualities,
+      defaultQuality: defaultQualityPreference(),
+      error,
+    });
     return;
   }
 
@@ -609,6 +637,8 @@ async function route(req, res) {
       for (const k of ['title', 'artist', 'album', 'cover']) if (body[k] !== undefined) patch[k] = String(body[k]);
       for (const k of ['start', 'end']) if (body[k] !== undefined) patch[k] = round(Number(body[k]), 3);
       if (typeof body.favorite === 'boolean') patch.favorite = body.favorite;
+      if (typeof body.quality === 'string') patch.quality = body.quality || 'auto';
+      if (Array.isArray(body.qualities)) patch.qualities = body.qualities.slice(0, 8);
       const cur = store.find(id);
       if (!cur) throw new Error('找不到这首歌');
       const start = patch.start ?? cur.start;
@@ -823,7 +853,8 @@ async function route(req, res) {
   if (p === '/api/stream' && method === 'GET') {
     const token = url.searchParams.get('src');
     if (token) {
-      await serveStream(req, res, decodeSrc(token));
+      const q = url.searchParams.get('q') || 'auto';
+      await serveStream(req, res, decodeSrc(token), q);
       return;
     }
     fail(res, 400, '缺少 src 参数');
@@ -837,7 +868,7 @@ async function route(req, res) {
       fail(res, 404, '找不到这首歌');
       return;
     }
-    await serveStream(req, res, track.source);
+    await serveStream(req, res, track.source, track.quality || 'auto');
     return;
   }
 

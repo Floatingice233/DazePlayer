@@ -34,4 +34,10 @@ contextBridge.exposeInMainWorld('daze', {
   editor: {
     open: (trackId) => ipcRenderer.invoke('editor:open', trackId || ''),
   },
+  config: {
+    open: () => ipcRenderer.invoke('config:open'),
+  },
+  theme: {
+    set: (color) => ipcRenderer.invoke('theme:set', color),
+  },
 });

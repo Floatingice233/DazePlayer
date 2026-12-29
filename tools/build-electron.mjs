@@ -125,6 +125,9 @@ async function main() {
   copy(path.join(ROOT, 'web'), path.join(APP, 'web'));
   const icon = path.join(ROOT, 'icons', 'app.ico');
   if (fs.existsSync(icon)) copy(icon, path.join(APP, 'icon.ico'));
+  // 主题色图标变体：icon-blue.ico / icon-cyan.ico ...
+  const iconDir = path.join(ROOT, 'icons');
+  if (fs.existsSync(iconDir)) copy(iconDir, path.join(APP, 'icons'));
   copy(path.join(ROOT, 'README.md'), path.join(APP, 'README.md'));
 
   // 4.5) 把图标和版本信息写进 exe（Explorer 里显示的就是它）
