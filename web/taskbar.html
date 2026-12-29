@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {
+    margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif; user-select: none;
+  }
+  #wrap {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    padding: 0 8px; box-sizing: border-box; opacity: 0; transition: opacity .25s ease;
+  }
+  #wrap.show { opacity: 1; }
+  #line {
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 13px; line-height: 1.6; color: #fff;
+    background: rgba(16, 18, 26, .72);
+    padding: 3px 14px; border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    backdrop-filter: blur(10px);
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="line"></div></div>
+<script src="/taskbar.js"></script>
+</body>
+</html>

@@ -698,16 +698,18 @@ body.mode-editor .source-bar { box-shadow: none; }
 body.mode-library .editor-empty { display: none; }
 
 /* ========== 滚动条 ========== */
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--txt-mute) 50%, transparent) transparent; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
+  background: color-mix(in srgb, var(--txt-mute) 50%, transparent);
   border-radius: 999px;
   border: 3px solid transparent;
   background-clip: content-box;
+  min-height: 36px;
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--txt-mute); background-clip: content-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ========== 骨架屏（结构与真实行一致） ========== */
@@ -1179,3 +1181,15 @@ body.now-mode .main { grid-column: 1; padding: 0 40px 16px; }
 .pb-buttons .round { width: 50px; height: 50px; font-size: 28px; }
 .pb-buttons .round.small { width: 42px; height: 42px; font-size: 20px; }
 .pb-buttons .round:hover { background: var(--hover); }
+
+/* 歌词页顶部：去掉「歌词」标签，音质直接以文字显示，点击弹下拉 */
+.now-tools .quality-plain {
+  background: transparent;
+  border-color: transparent;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--txt-dim);
+  cursor: pointer;
+}
+.now-tools .quality-plain:hover { background: var(--hover); color: var(--txt); }
+.now-tools .quality-plain option { color: var(--txt); background: var(--bg-2); }

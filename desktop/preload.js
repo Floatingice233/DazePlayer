@@ -40,4 +40,13 @@ contextBridge.exposeInMainWorld('daze', {
   theme: {
     set: (color) => ipcRenderer.invoke('theme:set', color),
   },
+  taskbar: {
+    set: (enabled) => ipcRenderer.invoke('taskbar:set', enabled),
+    update: (data) => ipcRenderer.send('taskbar:update', data),
+    onLyric: (cb) => {
+      const handler = (_evt, data) => cb(data);
+      ipcRenderer.on('taskbar:lyric', handler);
+      return () => ipcRenderer.removeListener('taskbar:lyric', handler);
+    },
+  },
 });

@@ -204,12 +204,8 @@
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
       <header class="now-top">
         <button id="now-back" class="icon-btn" title="返回曲库"><span data-icon="back"></span></button>
-        <div class="now-tabs"><span class="now-tab active">歌词</span></div>
         <div class="now-tools">
-          <div class="quality-row" id="now-quality-row">
-            <span>音质</span>
-            <select id="now-quality" aria-label="音质"></select>
-          </div>
+          <select id="now-quality" class="quality-plain" aria-label="音质" title="点击切换音质"></select>
         </div>
       </header>
       <div class="now-head">
@@ -369,6 +365,10 @@
               </select>
               <button id="btn-pick-bg" class="ghost small">选择图片</button>
             </div>
+          </div>
+          <div class="field">
+            <label class="check"><input type="checkbox" id="set-taskbar" /> 在任务栏显示当前歌词</label>
+            <div class="field-hint">只对有歌词的曲目生效；窗口缩到托盘时也会继续显示。</div>
           </div>
         </section>
 

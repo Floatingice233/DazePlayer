@@ -7,7 +7,7 @@
  * - 数据默认写在 exe 旁边的 data/（绿色版），不可写就退回 %APPDATA%
  */
 
-const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage, dialog, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -38,6 +38,9 @@ let userDirPath = '';
 let quitting = false;
 let trayHintShown = false;
 let editorWin = null;
+let taskbarWin = null;
+let taskbarEnabled = false;
+let taskbarData = { text: '', title: '', playing: false };
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -286,6 +289,87 @@ function updateTrayMenu(state = {}) {
   );
 }
 
+/* ---------------- 任务栏歌词 ---------------- */
+
+/** 根据主屏任务栏的位置和高度，算出一个贴在任务栏上的小窗位置 */
+function taskbarBounds() {
+  const d = screen.getPrimaryDisplay();
+  const { bounds, workArea } = d;
+  const w = Math.min(620, Math.max(340, Math.round(workArea.width * 0.38)));
+  const rightOffset = Math.round(230);
+  const bottomH = bounds.y + bounds.height - (workArea.y + workArea.height);
+  const topH = workArea.y - bounds.y;
+  if (bottomH > 0) {
+    return { x: bounds.x + bounds.width - w - rightOffset, y: workArea.y + workArea.height, width: w, height: bottomH };
+  }
+  if (topH > 0) {
+    return { x: bounds.x + bounds.width - w - rightOffset, y: bounds.y, width: w, height: topH };
+  }
+  // 任务栏在左右两侧（或隐藏）时，退到底部外边距里
+  return { x: bounds.x + bounds.width - w - rightOffset, y: bounds.y + bounds.height - 40, width: w, height: 40 };
+}
+
+function updateTaskbarVisibility() {
+  if (!taskbarWin || taskbarWin.isDestroyed()) return;
+  const show = taskbarEnabled && Boolean(taskbarData.text);
+  if (show) taskbarWin.showInactive();
+  else taskbarWin.hide();
+}
+
+function repositionTaskbarWindow() {
+  if (!taskbarWin || taskbarWin.isDestroyed()) return;
+  const b = taskbarBounds();
+  taskbarWin.setBounds(b);
+}
+
+function createTaskbarWindow() {
+  if (taskbarWin && !taskbarWin.isDestroyed()) return taskbarWin;
+  if (!serverInfo) return null;
+  const b = taskbarBounds();
+  taskbarWin = new BrowserWindow({
+    x: b.x,
+    y: b.y,
+    width: b.width,
+    height: b.height,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: false,
+    focusable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(APP_DIR, 'preload.js'),
+      backgroundThrottling: false,
+    },
+  });
+  taskbarWin.setAlwaysOnTop(true, 'screen-saver');
+  taskbarWin.setSkipTaskbar(true);
+  taskbarWin.setIgnoreMouseEvents(true);
+  taskbarWin.loadURL(`${serverInfo.url}taskbar.html`);
+  taskbarWin.webContents.once('did-finish-load', () => {
+    if (taskbarWin && !taskbarWin.isDestroyed()) {
+      taskbarWin.webContents.send('taskbar:lyric', taskbarData);
+    }
+    updateTaskbarVisibility();
+  });
+  taskbarWin.on('closed', () => {
+    taskbarWin = null;
+  });
+  try {
+    screen.on('display-metrics-changed', repositionTaskbarWindow);
+    screen.on('display-added', repositionTaskbarWindow);
+    screen.on('display-removed', repositionTaskbarWindow);
+  } catch {
+    /* 忽略 */
+  }
+  return taskbarWin;
+}
+
 function setupTray() {
   if (tray) return;
   let image = nativeImage.createFromPath(iconPath());
@@ -343,6 +427,23 @@ async function smokeCheck() {
         }
       } catch (e) {
         editorCheck = { error: e.message };
+      }
+      // 任务栏歌词小窗：开 → 推一条歌词 → 关闭
+      let taskbarCheck = { created: false };
+      try {
+        await win.webContents.executeJavaScript(
+          `window.daze.taskbar.set(true).then(() => { window.daze.taskbar.update({ text: '任务栏歌词自检', title: '自检', playing: true }); return true; })`,
+        );
+        await new Promise((r) => setTimeout(r, 1000));
+        const tbWins = BrowserWindow.getAllWindows().filter(
+          (w) => !w.isDestroyed() && w.webContents.getURL().includes('taskbar.html'),
+        );
+        taskbarCheck.created = tbWins.length > 0;
+        if (tbWins[0]) taskbarCheck.visible = tbWins[0].isVisible();
+        await win.webContents.executeJavaScript(`window.daze.taskbar.set(false)`);
+        await new Promise((r) => setTimeout(r, 300));
+      } catch (e) {
+        taskbarCheck.error = e.message;
       }
       // 对话框自检：打开 → 检查已挂载 → 点确认关闭
       const dialogCheck = await win.webContents.executeJavaScript(`(async () => {
@@ -405,7 +506,7 @@ async function smokeCheck() {
       } catch {
         /* 截图失败不算冒烟失败 */
       }
-      report({ ok: true, ...probe, editorCheck, dialogCheck, winCtrl, trayCheck, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
+      report({ ok: true, ...probe, editorCheck, taskbarCheck, dialogCheck, winCtrl, trayCheck, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
     } catch (e) {
       clearTimeout(timer);
       report({ ok: false, error: e.message }, 1);
@@ -510,6 +611,25 @@ function setupIpc() {
     return { ok: true };
   });
 
+  // 任务栏歌词：开关 + 实时文本
+  ipcMain.handle('taskbar:set', (_evt, enabled) => {
+    taskbarEnabled = Boolean(enabled);
+    if (taskbarEnabled) createTaskbarWindow();
+    updateTaskbarVisibility();
+    return { ok: true, enabled: taskbarEnabled };
+  });
+  ipcMain.on('taskbar:update', (_evt, data) => {
+    taskbarData = {
+      text: String(data?.text || ''),
+      title: String(data?.title || ''),
+      playing: Boolean(data?.playing),
+    };
+    if (taskbarWin && !taskbarWin.isDestroyed()) {
+      taskbarWin.webContents.send('taskbar:lyric', taskbarData);
+    }
+    updateTaskbarVisibility();
+  });
+
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -528,6 +648,10 @@ if (!gotLock) {
       setupIpc();
       createWindow(url);
       setupTray();
+      if (readSetting('taskbarLyrics', false)) {
+        taskbarEnabled = true;
+        createTaskbarWindow();
+      }
       if (SMOKE) await smokeCheck();
     } catch (err) {
       console.error('启动失败：', err);

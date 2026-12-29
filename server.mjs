@@ -481,6 +481,7 @@ async function route(req, res) {
       if (body.kugouCookie !== undefined) patch.kugouCookie = String(body.kugouCookie || '').trim();
       if (['auto', 'lossless', 'high', 'standard'].includes(body.defaultQuality)) patch.defaultQuality = body.defaultQuality;
       if (['blue', 'cyan', 'green', 'purple', 'orange', 'pink'].includes(body.themeColor)) patch.themeColor = body.themeColor;
+      if (typeof body.taskbarLyrics === 'boolean') patch.taskbarLyrics = body.taskbarLyrics;
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
       const cfg = saveConfig(patch);

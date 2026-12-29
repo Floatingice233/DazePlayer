@@ -829,6 +829,7 @@ function playTrack(track, opts = {}) {
   // 记一笔播放历史（失败不影响播放）
   api(`/api/tracks/${track.id}/touch`, { method: 'POST' }).catch(() => {});
   notifyPlayerState();
+  pushTaskbarLyric();
 }
 
 function stopPlayback() {
@@ -845,6 +846,7 @@ function stopPlayback() {
   renderNowView();
   renderQueue();
   notifyPlayerState();
+  pushTaskbarLyric();
 }
 
 function playNext(auto = false) {
@@ -946,13 +948,12 @@ function renderNowView() {
 
 async function renderNowQuality(track) {
   const sel = $('#now-quality');
-  const row = $('#now-quality-row');
-  if (!sel || !row) return;
+  if (!sel) return;
   if (!track) {
-    row.classList.add('hidden');
+    sel.classList.add('hidden');
     return;
   }
-  row.classList.remove('hidden');
+  sel.classList.remove('hidden');
   let qualities = track.qualities || [];
   if (!qualities.length) {
     const res = await fetchQualities(track.source);
@@ -1038,6 +1039,18 @@ function highlightLyric(index, force = false) {
     const top = active.offsetTop - box.clientHeight / 2 + active.clientHeight / 2;
     box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
+  pushTaskbarLyric();
+}
+
+/** 把当前歌词推给主进程，用于任务栏歌词小窗 */
+function pushTaskbarLyric() {
+  const bridge = window.daze?.taskbar;
+  if (!bridge?.update) return;
+  const t = currentTrack();
+  const lines = t?.lyrics?.lines || [];
+  const idx = Math.max(0, state.lyricIndex);
+  const text = lines.length && lines[idx] ? lines[idx].text : '';
+  bridge.update({ text: t ? text : '', title: t?.title || '', playing: Boolean(libAudio.src && !libAudio.paused) });
 }
 
 function lyricIndexAt(track, posInClip) {
@@ -2181,6 +2194,7 @@ async function openSettings() {
   $('#set-quality').value = cfg.defaultQuality || 'auto';
   $('#set-asrmodel').value = cfg.asrModel || 'base';
   $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
+  $('#set-taskbar').checked = cfg.taskbarLyrics === true;
   $('#set-theme').value = localStorage.getItem('xj.theme') || 'auto';
   applyAccent(localStorage.getItem('xj.accent') || cfg.themeColor || 'blue', false);
   const health = await api('/api/health');
@@ -2218,11 +2232,13 @@ async function saveSettings() {
         themeColor: accentColor,
         asrModel: $('#set-asrmodel').value,
         closeToTray: $('#set-closetray').value !== 'quit',
+        taskbarLyrics: $('#set-taskbar').checked,
       },
     });
     state.config = { ...state.config, ...config };
     applyTheme($('#set-theme').value);
     applyAccent(accentColor);
+    window.daze?.taskbar?.set?.($('#set-taskbar').checked);
     $('#settings-modal').classList.add('hidden');
     toast('设置已保存');
   } catch (e) {
@@ -2379,10 +2395,12 @@ function bindLibAudio() {
   libAudio.addEventListener('play', () => {
     setIcon('#pb-play', 'pause');
     notifyPlayerState();
+    pushTaskbarLyric();
   });
   libAudio.addEventListener('pause', () => {
     setIcon('#pb-play', 'play');
     notifyPlayerState();
+    pushTaskbarLyric();
   });
   libAudio.addEventListener('ended', () => {
     setIcon('#pb-play', 'play');
@@ -2698,6 +2716,8 @@ async function boot() {
     .then(({ config }) => {
       state.config = { ...state.config, ...config };
       if (!localStorage.getItem('xj.accent') && config.themeColor) applyAccent(config.themeColor, false);
+      if (config.taskbarLyrics) window.daze?.taskbar?.set?.(true);
+      pushTaskbarLyric();
     })
     .catch(() => {});
   setVolume(state.volume);
