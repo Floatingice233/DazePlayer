@@ -717,3 +717,82 @@ body.mode-library .editor-empty { display: none; }
 .sk-sm { height: 8px; }
 .tr-skeleton .tr-cover { background: var(--bg-3); }
 @keyframes sk-pulse { 0%, 100% { opacity: .5; } 50% { opacity: .9; } }
+
+/* ================= 视觉细调：亚克力 / 背景 / 收藏高亮 ================= */
+
+/* 顶栏、底栏、侧栏统一走亚克力（浅色下也有一点点透） */
+:root {
+  --acrylic: color-mix(in srgb, var(--bg-2) 82%, transparent);
+  --acrylic-strong: color-mix(in srgb, var(--bg-2) 70%, transparent);
+}
+html[data-theme="light"] {
+  --acrylic: color-mix(in srgb, #ffffff 80%, transparent);
+  --acrylic-strong: color-mix(in srgb, #ffffff 68%, transparent);
+}
+
+.titlebar {
+  background: var(--acrylic);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+.playbar {
+  background: var(--acrylic);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+.sidebar {
+  background: var(--acrylic);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* 标题栏里的设置按钮与窗口按钮同款 */
+#tb-settings { margin-right: 4px; }
+
+/* 设置里的「背景」一行 */
+.field-inline { display: flex; gap: 8px; align-items: center; }
+.field-inline select { flex: 1; }
+
+/* 收藏过的曲目：暖色底，和「正在播放」的蓝色区分开 */
+.tr.is-fav { background: color-mix(in srgb, var(--fav-tint) 14%, transparent); }
+.tr.is-fav:hover { background: color-mix(in srgb, var(--fav-tint) 20%, transparent); }
+.tr.is-fav.playing { background: var(--row-active); box-shadow: inset 3px 0 0 var(--fav-tint); }
+:root { --fav-tint: #f472b6; }
+html[data-theme="light"] { --fav-tint: #db2777; }
+
+/* 图片背景（可选主题） */
+body[data-bg="photo"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url("/api/backdrop") center / cover no-repeat;
+}
+body[data-bg="photo"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(9, 11, 17, .48), rgba(9, 11, 17, .62));
+  backdrop-filter: blur(6px) saturate(115%);
+}
+html[data-theme="light"] body[data-bg="photo"]::after {
+  background: linear-gradient(180deg, rgba(248, 250, 255, .58), rgba(248, 250, 255, .72));
+}
+body[data-bg="photo"] .app { position: relative; z-index: 1; }
+body[data-bg="photo"] .titlebar,
+body[data-bg="photo"] .playbar { background: var(--acrylic-strong); }
+body[data-bg="photo"] .sidebar { background: var(--acrylic-strong); }
+body[data-bg="photo"] .tr { background: color-mix(in srgb, var(--bg-2) 80%, transparent); }
+body[data-bg="photo"] .tr:hover { background: color-mix(in srgb, var(--bg-2) 92%, transparent); }
+body[data-bg="photo"] .tr.playing { background: color-mix(in srgb, var(--row-active) 78%, transparent); }
+body[data-bg="photo"] .source-bar,
+body[data-bg="photo"] .editor { background: color-mix(in srgb, var(--bg-2) 86%, transparent); backdrop-filter: blur(18px); }
+body[data-bg="photo"] .dialog { background: color-mix(in srgb, var(--elev) 88%, transparent); backdrop-filter: blur(24px) saturate(150%); }
+
+/* 尺寸微调：整体再收紧一点 */
+.app { grid-template-columns: 240px 1fr; }
+.sidebar { padding: 14px 10px 10px; }
+.main { padding: 14px 18px 22px; }
+.tr { padding: 7px 10px; }
+.now-cover { width: 150px; height: 150px; }

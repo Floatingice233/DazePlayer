@@ -47,6 +47,16 @@ const MIME = {
 
 const COVERS_DIR = path.join(MEDIA_DIR, 'covers');
 
+const BACKDROP_NAMES = ['backdrop.jpg', 'backdrop.png', 'backdrop.webp'];
+
+function findBackdrop() {
+  for (const name of BACKDROP_NAMES) {
+    const file = path.join(USER_DIR, name);
+    if (fs.existsSync(file)) return file;
+  }
+  return '';
+}
+
 function saveCoverBuffer(buf, ext) {
   fs.mkdirSync(COVERS_DIR, { recursive: true });
   const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'].includes(ext) ? ext : 'jpg';
@@ -436,6 +446,7 @@ async function route(req, res) {
       asr: asrStatus(),
       downloadDir: cfg.downloadDir,
       dataDir: DATA_DIR,
+      hasBackdrop: Boolean(findBackdrop()),
       cacheDir: CACHE_DIR,
       root: ROOT,
     });
@@ -718,6 +729,36 @@ async function route(req, res) {
     if (!/^https?:\/\//i.test(u)) throw new Error('请填写以 http:// 或 https:// 开头的图片地址');
     json(res, 200, { ok: true, cover: u });
     return;
+  }
+
+  if (p === '/api/backdrop') {
+    if (method === 'GET') {
+      const file = findBackdrop();
+      if (!file) {
+        fail(res, 404, '还没有设置背景图');
+        return;
+      }
+      sendFile(req, res, file);
+      return;
+    }
+    if (method === 'POST') {
+      const rawName = req.headers['x-file-name']
+        ? decodeURIComponent(String(req.headers['x-file-name']))
+        : 'backdrop.jpg';
+      const ext = (path.extname(rawName) || '.jpg').slice(1).toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) throw new Error('背景图只支持 jpg / png / webp');
+      const buf = await readBody(req, 24 * 1024 * 1024);
+      if (!buf.length) throw new Error('没有收到图片内容');
+      for (const name of BACKDROP_NAMES) fs.rmSync(path.join(USER_DIR, name), { force: true });
+      fs.writeFileSync(path.join(USER_DIR, `backdrop.${ext === 'jpeg' ? 'jpg' : ext}`), buf);
+      json(res, 200, { ok: true });
+      return;
+    }
+    if (method === 'DELETE') {
+      for (const name of BACKDROP_NAMES) fs.rmSync(path.join(USER_DIR, name), { force: true });
+      json(res, 200, { ok: true });
+      return;
+    }
   }
 
   if (p === '/api/cover' && method === 'GET') {

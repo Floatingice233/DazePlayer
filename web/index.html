@@ -29,6 +29,7 @@
       <span class="tb-hint" id="tb-hint">曲库</span>
     </div>
     <div class="tb-right" id="tb-controls">
+      <button class="tb-btn" id="tb-settings" title="设置" aria-label="设置"><span data-icon="gear"></span></button>
       <button class="tb-btn" id="tb-min" title="最小化" aria-label="最小化"><span data-icon="winMin"></span></button>
       <button class="tb-btn" id="tb-max" title="最大化" aria-label="最大化"><span data-icon="winMax"></span></button>
       <button class="tb-btn tb-close" id="tb-close" title="关闭" aria-label="关闭"><span data-icon="winClose"></span></button>
@@ -57,10 +58,6 @@
       <button id="btn-new-playlist" class="mini" title="新建歌单"><span data-icon="plus"></span></button>
     </div>
     <div id="playlists" class="playlists"></div>
-
-    <div class="side-foot">
-      <button id="btn-settings" class="ghost block"><span class="ico" data-icon="gear"></span><span>设置</span></button>
-    </div>
   </aside>
 
   <main class="main">
@@ -278,6 +275,16 @@
       <div class="field">
         <label for="set-dir">下载目录</label>
         <input id="set-dir" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label for="set-bg">界面背景</label>
+        <div class="field-inline">
+          <select id="set-bg">
+            <option value="none">无</option>
+            <option value="photo">图片（亚克力）</option>
+          </select>
+          <button id="btn-pick-bg" class="ghost small">选择图片</button>
+        </div>
       </div>
       <div class="field-row">
         <div class="field">

@@ -24,3 +24,7 @@ desktop.ini
 *.log
 .vscode/
 .idea/
+
+# 用户自备的背景图（可能有版权，不入库）
+backdrop.*
+tools/backdrop.jpg

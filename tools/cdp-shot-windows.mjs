@@ -62,6 +62,23 @@ async function main() {
   fs.writeFileSync(`${PREFIX}-library.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-library.png`);
 
+  // 开了图片背景 + 亚克力的样子
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo')` });
+  await send('Page.reload');
+  await sleep(2200);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-library-photo.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-library-photo.png`);
+  // 深色 + 背景
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','dark')` });
+  await send('Page.reload');
+  await sleep(2000);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-library-photo-dark.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-library-photo-dark.png`);
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','auto')` });
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','none')` });
+
   // 编辑窗口（按实际窗口尺寸 1000x760 截图）
   await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `${APP}/?win=editor` });

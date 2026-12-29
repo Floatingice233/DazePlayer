@@ -481,7 +481,10 @@ function renderList() {
     row.appendChild(el('div', 'tr-dur', fmt(t.length || t.end - t.start)));
 
     const acts = el('div', 'tr-acts');
-    if (t.favorite) acts.classList.add('has-fav');
+    if (t.favorite) {
+      acts.classList.add('has-fav');
+      row.classList.add('is-fav');
+    }
     const mk = (iconName, title, fn, on) => {
       const b = el('button', on ? 'on' : '');
       b.title = title;
@@ -1668,6 +1671,32 @@ function showView(name) {
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
 }
 
+/* ---------------- 界面背景 ---------------- */
+
+function applyBg(mode = 'none') {
+  const usePhoto = mode === 'photo';
+  document.body.dataset.bg = usePhoto ? 'photo' : 'none';
+  localStorage.setItem('xj.bg', usePhoto ? 'photo' : 'none');
+  const sel = $('#set-bg');
+  if (sel) sel.value = usePhoto ? 'photo' : 'none';
+}
+
+async function pickBackdrop() {
+  const pick = window.daze?.backdrop?.pick;
+  if (!pick) {
+    toast('背景图需要在桌面版里设置', true);
+    return;
+  }
+  const res = await pick();
+  if (res?.canceled) return;
+  if (!res?.ok) {
+    toast(res?.error || '没能读取这张图片', true);
+    return;
+  }
+  applyBg('photo');
+  toast('背景图已更新');
+}
+
 /* ---------------- 编辑窗口（独立 BrowserWindow） ---------------- */
 
 function openEditorWindow(trackId = '') {
@@ -2119,7 +2148,9 @@ function bindEvents() {
     if (!e.target.closest('.source-bar')) $('#search-results').classList.add('hidden');
   });
 
-  $('#btn-settings').addEventListener('click', () => openSettings().catch((e) => toast(e.message, true)));
+  $('#tb-settings').addEventListener('click', () => openSettings().catch((e) => toast(e.message, true)));
+  $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
+  $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
   $('#settings-modal').addEventListener('mousedown', (e) => {
     if (e.target.id === 'settings-modal') $('#settings-modal').classList.add('hidden');
   });
@@ -2181,6 +2212,7 @@ async function boot() {
   if (window.hydrateIcons) window.hydrateIcons();
   applyMode();
   applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
+  applyBg(localStorage.getItem('xj.bg') || 'none');
   setVolume(state.volume);
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;

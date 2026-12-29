@@ -94,7 +94,7 @@ async function main() {
   await send('Page.navigate', { url: APP });
   await sleep(1600);
   await send('Runtime.evaluate', {
-    expression: `document.querySelector('#btn-settings').click()`,
+    expression: `document.querySelector('#tb-settings').click()`,
     awaitPromise: false,
   });
   await sleep(1200);

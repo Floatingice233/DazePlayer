@@ -306,6 +306,8 @@ async function smokeCheck() {
         controlsVisible: !document.querySelector('#tb-controls').classList.contains('hidden'),
         noEditorInLibrary: !document.querySelector('#editor-window').offsetParent,
         hasNewSongBtn: document.querySelector('#btn-new').textContent.includes('新增歌曲'),
+        hasGear: !!document.querySelector('#tb-settings'),
+        backdropApi: typeof window.daze.backdrop?.pick === 'function',
       })`);
       // 编辑窗口是否作为独立窗口打开
       let editorCheck = { created: false };
@@ -448,6 +450,34 @@ function setupIpc() {
     });
     if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
     return { ok: true, path: res.filePaths[0] };
+  });
+
+  // 选一张图当界面背景：主进程读文件、直接发给本地服务保存
+  ipcMain.handle('backdrop:pick', async () => {
+    if (!serverInfo) return { ok: false, error: '服务还没起来' };
+    const res = await dialog.showOpenDialog(win, {
+      title: '选择背景图片',
+      properties: ['openFile'],
+      filters: [{ name: '图片', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+    });
+    if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+    const file = res.filePaths[0];
+    try {
+      const buf = fs.readFileSync(file);
+      if (buf.length > 24 * 1024 * 1024) return { ok: false, error: '图片太大（上限 24MB）' };
+      const r = await fetch(`${serverInfo.url}api/backdrop`, {
+        method: 'POST',
+        headers: {
+          'x-file-name': encodeURIComponent(path.basename(file)),
+          'content-type': 'application/octet-stream',
+        },
+        body: buf,
+      });
+      if (!r.ok) return { ok: false, error: (await r.text()).slice(0, 160) };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
   });
 
 }
