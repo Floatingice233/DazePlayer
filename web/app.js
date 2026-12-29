@@ -1644,7 +1644,13 @@ async function openSettings() {
   const health = await api('/api/health');
   const ff = health.ffmpeg?.ffmpeg ? `ffmpeg：${health.ffmpeg.ffmpeg}` : `ffmpeg 未就绪：${health.ffmpeg?.error || '未知'}`;
   const asr = health.asr?.ready ? '本地识别：已就绪' : '本地识别：未安装（点「本地识别」会提示安装）';
-  $('#set-env').textContent = `${ff} · ${asr}`;
+  const env = $('#set-env');
+  env.innerHTML = '';
+  for (const line of [ff, asr, `数据目录：${health.dataDir || '—'}`]) {
+    const row = document.createElement('div');
+    row.textContent = line;
+    env.appendChild(row);
+  }
   $('#settings-modal').classList.remove('hidden');
 }
 

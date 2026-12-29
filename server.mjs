@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
-import { loadConfig, saveConfig, ensureDirs, WEB_DIR, MEDIA_DIR, ROOT, CACHE_DIR } from './lib/config.mjs';
+import { loadConfig, saveConfig, ensureDirs, WEB_DIR, MEDIA_DIR, ROOT, CACHE_DIR, DATA_DIR, USER_DIR } from './lib/config.mjs';
 import crypto from 'node:crypto';
 import * as store from './lib/store.mjs';
 import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs } from './lib/ffmpeg.mjs';
@@ -186,7 +186,7 @@ async function serveStream(req, res, source) {
 }
 
 async function handleResolve(body) {
-  const url = String(body.url || '').trim();
+  const url = normalizeInputPath(body.url);
 
   // 前端从搜索结果直接带 source 过来时走这里
   if (body.source && body.source.type) {
@@ -209,12 +209,14 @@ async function handleResolve(body) {
     });
   }
 
-  if (!url) throw new Error('请先粘贴一个链接或本地文件路径');
+  if (!url) throw new Error('请先粘贴链接，或填写本地文件的完整路径');
 
   if (isLocalPath(url)) {
     return resolveLocalPath(url, body);
   }
-  if (!/^https?:\/\//i.test(url)) throw new Error('链接必须以 http:// 或 https:// 开头');
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('这既不是一个存在的本地文件路径，也不是 http(s) 链接');
+  }
 
   const { provider, source, meta } = await resolveUrl(url);
   return finalizeResolved({ provider, source, meta });
@@ -251,9 +253,29 @@ async function resolveLocalPath(filePath, body = {}) {
 }
 
 function splitTitle(name) {
-  const parts = name.split(/\s*-\s*/);
-  if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim() };
-  return { artist: '', title: name.trim() };
+  // 去掉开头的音轨号：01 / 01. / 01 - / 01_
+  const cleaned = String(name || '')
+    .trim()
+    .replace(/^\d{1,3}\s*[._\-–]\s*/, '');
+  // 只把「空格 - 空格」当作 歌手 / 标题 的分隔，避免把歌名里的连字符拆开
+  const parts = cleaned.split(/\s+-\s+/);
+  if (parts.length >= 2) {
+    const artist = parts[0].trim();
+    const title = parts.slice(1).join(' - ').trim();
+    // 「01」「02」这类当歌手没意义，宁可留空
+    if (/^\d+$/.test(artist)) return { artist: '', title: cleaned };
+    return { artist, title };
+  }
+  return { artist: '', title: cleaned || String(name || '').trim() };
+}
+
+/** 去掉资源管理器「复制文件地址」带上的引号，以及首尾空白 */
+function normalizeInputPath(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^["'“”‘’]+/, '')
+    .replace(/["'“”‘’]+$/, '')
+    .trim();
 }
 
 async function finalizeResolved({ provider, source, meta }) {
@@ -386,7 +408,15 @@ async function route(req, res) {
   if (p === '/api/health') {
     const cfg = loadConfig();
     const bins = await resolveBinaries().then((b) => b).catch((e) => ({ error: e.message }));
-    json(res, 200, { ok: true, ffmpeg: bins, asr: asrStatus(), downloadDir: cfg.downloadDir, root: ROOT });
+    json(res, 200, {
+      ok: true,
+      ffmpeg: bins,
+      asr: asrStatus(),
+      downloadDir: cfg.downloadDir,
+      dataDir: DATA_DIR,
+      cacheDir: CACHE_DIR,
+      root: ROOT,
+    });
     return;
   }
 
@@ -403,6 +433,8 @@ async function route(req, res) {
         const dir = path.resolve(String(body.downloadDir));
         fs.mkdirSync(dir, { recursive: true });
         patch.downloadDir = dir;
+        // 只有用户真的改成别处才算「自定义」，否则程序目录搬走时目录跟着走
+        patch.downloadDirCustom = path.join(USER_DIR, 'downloads').toLowerCase() !== dir.toLowerCase();
       }
       if (['m4a', 'mp3', 'flac', 'wav'].includes(body.exportFormat)) patch.exportFormat = body.exportFormat;
       if (['fast', 'exact'].includes(body.exportMode)) patch.exportMode = body.exportMode;
@@ -439,7 +471,7 @@ async function route(req, res) {
 
   if (p === '/api/import' && method === 'POST') {
     const body = await readJson(req);
-    const target = String(body.path || '').trim();
+    const target = normalizeInputPath(body.path);
     if (!target) throw new Error('请填写本地文件路径');
     json(res, 200, await resolveLocalPath(target, body));
     return;
