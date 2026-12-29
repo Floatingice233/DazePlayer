@@ -5,10 +5,10 @@
 
   window.ICONS = {
     // 播放控制
-    play: S('<path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/>'),
-    pause: S('<path d="M9 5v14M15 5v14"/>'),
-    prev: S('<path d="M18 6v12L8.5 12z" fill="currentColor" stroke="none"/><path d="M6 5v14"/>'),
-    next: S('<path d="M6 6v12L15.5 12z" fill="currentColor" stroke="none"/><path d="M18 5v14"/>'),
+    play: S('<path d="M7.4 4.6v14.8L19.8 12z" fill="currentColor" stroke="none"/>'),
+    pause: S('<rect x="7.4" y="4.8" width="3.6" height="14.4" rx="1.2" fill="currentColor" stroke="none"/><rect x="13" y="4.8" width="3.6" height="14.4" rx="1.2" fill="currentColor" stroke="none"/>'),
+    prev: S('<path d="M18.2 5v14L8.4 12z" fill="currentColor" stroke="none"/><rect x="5.4" y="5" width="2.6" height="14" rx="1" fill="currentColor" stroke="none"/>'),
+    next: S('<path d="M5.8 5v14L15.6 12z" fill="currentColor" stroke="none"/><rect x="16" y="5" width="2.6" height="14" rx="1" fill="currentColor" stroke="none"/>'),
 
     // 播放模式
     repeat: S('<path d="M17 3.5l3 3-3 3"/><path d="M20 6.5H8.5A4.5 4.5 0 0 0 4 11"/><path d="M7 20.5l-3-3 3-3"/><path d="M4 17.5h11.5A4.5 4.5 0 0 0 20 13"/>'),
