@@ -184,10 +184,10 @@ function createEditorWindow(trackId = '') {
   }
 
   editorWin = new BrowserWindow({
-    width: 1120,
-    height: 880,
-    minWidth: 900,
-    minHeight: 640,
+    width: 1000,
+    height: 760,
+    minWidth: 860,
+    minHeight: 600,
     show: true,
     frame: false,
     roundedCorners: true,

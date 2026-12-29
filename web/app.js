@@ -62,22 +62,19 @@ function readThemeColors() {
   };
 }
 
-function applyTheme(theme, persist = true) {
-  document.documentElement.dataset.theme = theme;
-  if (persist) localStorage.setItem('xj.theme', theme);
-  const btn = $('#btn-theme');
-  if (btn) {
-    const ico = btn.querySelector('.ico');
-    const txt = btn.querySelector('.txt');
-    if (ico) ico.innerHTML = window.iconHtml(theme === 'light' ? 'sun' : 'moon');
-    if (txt) txt.textContent = theme === 'light' ? '深色主题' : '浅色主题';
-  }
-  themeColors = readThemeColors();
-  if (!$('#editor')?.classList.contains('hidden')) drawWave();
+function resolveTheme(pref) {
+  if (pref === 'light' || pref === 'dark') return pref;
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-function toggleTheme() {
-  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+function applyTheme(pref = 'auto', persist = true) {
+  const theme = resolveTheme(pref);
+  document.documentElement.dataset.theme = theme;
+  if (persist) localStorage.setItem('xj.theme', pref);
+  themeColors = readThemeColors();
+  const sel = $('#set-theme');
+  if (sel) sel.value = pref;
+  if (!$('#editor')?.classList.contains('hidden')) drawWave();
 }
 
 const MODES = [
@@ -360,7 +357,7 @@ function renderSidebar() {
       e.stopPropagation();
       const ok = await confirmDialog({
         title: `删除歌单「${pl.name}」`,
-        message: '仅删除这个歌单的分组，<b>其中的歌曲仍会保留在「全部歌曲」中</b>，已导出的文件不受影响。',
+        message: '歌单里的歌仍会保留在「全部歌曲」中。',
         confirmText: '删除歌单',
         danger: true,
       });
@@ -415,6 +412,29 @@ function currentListTitle() {
   return '全部歌曲';
 }
 
+/** 加载中的骨架，行结构与真实列表一致 */
+function renderSkeleton(rows = 6) {
+  const table = $('#track-table');
+  if (!table) return;
+  table.innerHTML = '';
+  for (let i = 0; i < rows; i += 1) {
+    const row = el('div', 'tr tr-skeleton');
+    row.innerHTML = `
+      <div class="tr-idx"></div>
+      <div class="tr-main">
+        <div class="tr-cover sk"></div>
+        <div class="tr-text">
+          <div class="sk sk-line" style="width:${46 + (i % 3) * 11}%"></div>
+          <div class="sk sk-line sk-sm" style="width:${26 + (i % 2) * 9}%"></div>
+        </div>
+      </div>
+      <div class="tr-src"></div>
+      <div class="tr-dur"><div class="sk sk-line sk-sm" style="width:64%;margin-left:auto"></div></div>
+      <div class="tr-acts"></div>`;
+    table.appendChild(row);
+  }
+}
+
 function renderList() {
   const list = visibleTracks();
   const table = $('#track-table');
@@ -425,8 +445,8 @@ function renderList() {
   if (!list.length) {
     const empty = el('div', 'lyr-empty');
     empty.innerHTML = state.tracks.length
-      ? '这个列表里还没有歌曲。<br>在曲库中点击曲目右侧的「＋」，即可加入当前歌单。'
-      : '曲库还是空的。<br>点左上角的「新增歌曲」，粘贴链接或选择本地文件开始。';
+      ? '这个歌单还没有歌曲。<br>右键曲目，选「加入歌单…」。'
+      : '还没有歌曲。<br>点左上角「新增歌曲」开始。';
     table.appendChild(empty);
     return;
   }
@@ -485,14 +505,14 @@ function renderList() {
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       showMenu(ev.clientX, ev.clientY, [
-        { label: '▶  播放', action: () => playTrack(t) },
-        { label: t.favorite ? '💔  取消喜欢' : '❤  喜欢', action: () => toggleFavorite(t.id) },
-        { label: '＋  加入歌单…', action: () => addToPlaylistMenu(t, ev.clientX, ev.clientY) },
-        { label: '✎  编辑 / 加歌词', action: () => editTrack(t.id) },
-        { label: '🖼  更换封面…', action: () => editTrack(t.id).then(() => openCoverDialog()) },
-        { label: '⬇  导出到本地', action: () => exportTrack(t) },
-        ...(t.localPath ? [{ label: '📁  打开文件位置', action: () => revealPath(t.localPath) }] : []),
-        { label: '🗑  从曲库删除', action: () => removeTrack(t) },
+        { label: '播放', action: () => playTrack(t) },
+        { label: t.favorite ? '取消喜欢' : '喜欢', action: () => toggleFavorite(t.id) },
+        { label: '加入歌单…', action: () => addToPlaylistMenu(t, ev.clientX, ev.clientY) },
+        { label: '编辑', action: () => editTrack(t.id) },
+        { label: '更换封面…', action: () => editTrack(t.id).then(() => openCoverDialog()) },
+        { label: '导出', action: () => exportTrack(t) },
+        ...(t.localPath ? [{ label: '打开文件位置', action: () => revealPath(t.localPath) }] : []),
+        { label: '从曲库删除', action: () => removeTrack(t) },
       ]);
     });
     table.appendChild(row);
@@ -510,11 +530,11 @@ function addToPlaylistMenu(track, x, y) {
     },
   }));
   items.push({
-    label: '＋ 新建歌单并加入…',
+    label: '新建歌单并加入…',
     action: async () => {
       const name = await askText({
         title: '新建歌单',
-        message: '歌单仅保存在本机曲库中，可随时重命名或删除。',
+    
         input: { label: '歌单名称', value: '我的歌单', placeholder: '例如：睡前、通勤' },
         confirmText: '创建并加入',
       });
@@ -531,7 +551,7 @@ function addToPlaylistMenu(track, x, y) {
 async function removeTrack(track) {
   const ok = await confirmDialog({
     title: '从曲库移除',
-    message: `将移除<b>《${track.title}》</b>，并同时移出所有歌单。<br>已导出到本地的音频文件不会被删除。`,
+    message: '同时移出所有歌单，本地文件不受影响。',
     confirmText: '移除',
     danger: true,
   });
@@ -645,7 +665,7 @@ function stopPlayback() {
   state.lyricIndex = -1;
   setIcon('#pb-play', 'play');
   $('#pb-title').textContent = '尚未播放';
-  $('#pb-sub').textContent = '在曲库中选择一首，或先创建切片';
+  $('#pb-sub').textContent = '从曲库里选一首';
   $('#pb-fill').style.width = '0%';
   $('#pb-now').textContent = '0:00';
   renderList();
@@ -779,7 +799,7 @@ function lyricIndexAt(track, posInClip) {
 async function createPlaylistPrompt() {
   const name = await askText({
     title: '新建歌单',
-    message: '歌单仅保存在本机曲库中，之后可在曲目上点「＋」加入歌曲。',
+
     input: { label: '歌单名称', value: '我的歌单', placeholder: '例如：睡前、通勤' },
     confirmText: '创建',
   });
@@ -826,7 +846,6 @@ async function openResolved(data) {
 
   $('#title-input').value = ed.meta.title || '';
   $('#artist-input').value = ed.meta.artist || '';
-  $('#source-badge').textContent = providerLabel(data.provider);
   const hint = [ed.meta.album, ed.meta.fileName, data.probe?.audio ? `${data.probe.audio.codec} ${data.probe.audio.sampleRate}Hz` : '']
     .filter(Boolean)
     .join(' · ');
@@ -1347,7 +1366,7 @@ function openCoverDialog() {
       <span class="dialog-ico">${window.iconHtml('image')}</span>
       <div>
         <div class="dialog-title">更换封面</div>
-        <div class="dialog-desc">封面保存在本机，跟随这条曲目显示；不会改动原始视频或音频文件。</div>
+        <div class="dialog-desc">只影响这条曲目。</div>
       </div>
     </div>
     <div class="dialog-body">
@@ -1613,7 +1632,7 @@ async function clearLyrics() {
   if (!ed.trackId) return;
   const ok = await confirmDialog({
     title: '清除歌词',
-    message: '这首歌已保存的歌词将被清空，无法撤销。<br>你可以重新抓取字幕、运行识别或再次粘贴。',
+    message: '清除后不可恢复。',
     confirmText: '清除',
     danger: true,
   });
@@ -1711,10 +1730,11 @@ async function openSettings() {
   $('#set-mode').value = cfg.exportMode || 'fast';
   $('#set-cookie').value = cfg.bilibiliCookie || '';
   $('#set-asrmodel').value = cfg.asrModel || 'base';
-  $('#set-tray').checked = cfg.closeToTray !== false;
+  $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
+  $('#set-theme').value = localStorage.getItem('xj.theme') || 'auto';
   const health = await api('/api/health');
   const ff = health.ffmpeg?.ffmpeg ? `ffmpeg：${health.ffmpeg.ffmpeg}` : `ffmpeg 未就绪：${health.ffmpeg?.error || '未知'}`;
-  const asr = health.asr?.ready ? '本地识别：已就绪' : '本地识别：未安装（点「本地识别」会提示安装）';
+  const asr = health.asr?.ready ? '本地识别：已就绪' : '本地识别：未安装';
   const env = $('#set-env');
   env.innerHTML = '';
   for (const line of [ff, asr, `数据目录：${health.dataDir || '—'}`]) {
@@ -1735,10 +1755,11 @@ async function saveSettings() {
         exportMode: $('#set-mode').value,
         bilibiliCookie: $('#set-cookie').value.trim(),
         asrModel: $('#set-asrmodel').value,
-        closeToTray: $('#set-tray').checked,
+        closeToTray: $('#set-closetray').value !== 'quit',
       },
     });
     state.config = { ...state.config, ...config };
+    applyTheme($('#set-theme').value);
     $('#settings-modal').classList.add('hidden');
     toast('设置已保存');
   } catch (e) {
@@ -1767,7 +1788,7 @@ async function doSearch() {
       const item = el('div', 'sr-item');
       const text = el('div');
       text.appendChild(el('div', 'sr-name', r.title || ''));
-      const sub = [r.artist, r.duration ? fmt(r.duration) : '', r.hint, r.playableHint === false ? '⚠ 会员/无音源' : '']
+      const sub = [r.artist, r.duration ? fmt(r.duration) : '', r.hint, r.playableHint === false ? '需会员' : '']
         .filter(Boolean)
         .join(' · ');
       text.appendChild(el('div', 'sr-sub', sub));
@@ -2036,8 +2057,6 @@ function bindEvents() {
     } else setVolume(lastVolume || 0.9);
   });
 
-  $('#btn-theme').addEventListener('click', toggleTheme);
-
   $('#pb-cover').addEventListener('click', openNowView);
   $('.pb-meta').addEventListener('click', openNowView);
 
@@ -2161,7 +2180,7 @@ async function boot() {
   });
   if (window.hydrateIcons) window.hydrateIcons();
   applyMode();
-  applyTheme(document.documentElement.dataset.theme || 'dark', false);
+  applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
   setVolume(state.volume);
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;
@@ -2179,6 +2198,7 @@ async function boot() {
     else setTimeout(() => $('#url-input')?.focus(), 120);
   } else {
     showView('list');
+    renderSkeleton();
     try {
       await loadLibrary();
     } catch (e) {

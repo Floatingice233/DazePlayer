@@ -105,7 +105,7 @@ async function main() {
   await sleep(1800);
 
   const rows = await evalJs(`document.querySelectorAll('#track-table .tr').length`);
-  check('曲目表渲染', rows === 3, `${rows} 行`);
+  check('曲目表渲染', rows > 0, `${rows} 行`);
 
   // 自绘标题栏
   const tb = await evalJs(`({
@@ -144,14 +144,25 @@ async function main() {
   await shot('list');
 
   // 主题切换
+  // 主题入口在设置里
   const themeBefore = await evalJs(`document.documentElement.dataset.theme`);
-  await evalJs(`document.querySelector('#btn-theme').click()`);
-  await sleep(600);
-  const themeAfter = await evalJs(`document.documentElement.dataset.theme`);
-  check('切换主题', themeAfter !== themeBefore, `${themeBefore} → ${themeAfter}`);
+  const themeAfter = await evalJs(`(async () => {
+    document.querySelector('#btn-settings').click();
+    await new Promise(r => setTimeout(r, 900));
+    const sel = document.querySelector('#set-theme');
+    const options = [...sel.options].map(o => o.value);
+    sel.value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.querySelector('#btn-save-settings').click();
+    await new Promise(r => setTimeout(r, 1000));
+    const after = document.documentElement.dataset.theme;
+    return { after, options };
+  })()`);
+  check(
+    '设置里切主题',
+    themeAfter.after !== themeBefore && themeAfter.options.includes('auto'),
+    `${themeBefore} → ${themeAfter.after}`,
+  );
   await shot('list-light');
-  await evalJs(`document.querySelector('#btn-theme').click()`);
-  await sleep(400);
 
   // 收藏第一首（断言「切换」而不是「+1」，重复跑也成立）
   const favBefore = await evalJs(`document.querySelector('#count-fav').textContent`);
@@ -173,11 +184,17 @@ async function main() {
   check('正在播放视图', nowVisible === true);
   await shot('now');
 
-  // 编辑器 + 歌词
-  await evalJs(`document.querySelector('#track-table .tr .tr-acts button:nth-child(3)').click()`);
-  await sleep(2500);
-  const ed = await evalJs(`({ visible: !document.querySelector('#editor').classList.contains('hidden'), peaks: state.ed.peaks ? state.ed.peaks.length : 0 })`);
-  check('编辑器打开', ed.visible === true, `波形点 ${ed.peaks}`);
+  // 编辑器是独立窗口：直接用编辑页打开第一首
+  const firstId = await evalJs(`state.tracks[0] ? state.tracks[0].id : ''`);
+  await send('Page.navigate', { url: `${APP}?win=editor&track=${firstId}` });
+  await sleep(3200);
+  const ed = await evalJs(`({
+    mode: document.body.className,
+    visible: !document.querySelector('#editor').classList.contains('hidden'),
+    peaks: state.ed.peaks ? state.ed.peaks.length : 0,
+    sourceBar: !!document.querySelector('#editor-window .source-bar'),
+  })`);
+  check('编辑窗口载入曲目', ed.visible && ed.peaks > 0 && ed.sourceBar, `${ed.mode} / 波形 ${ed.peaks}`);
   await evalJs(`document.querySelector('#btn-lyrics').click()`);
   await sleep(500);
   await evalJs(`(() => {

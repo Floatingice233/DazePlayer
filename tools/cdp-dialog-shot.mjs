@@ -89,6 +89,19 @@ async function main() {
   const coverOut = OUT.replace(/\.png$/, '-cover.png');
   fs.writeFileSync(coverOut, Buffer.from(shot2.data, 'base64'));
   console.log('📸', coverOut);
+
+  // 设置面板
+  await send('Page.navigate', { url: APP });
+  await sleep(1600);
+  await send('Runtime.evaluate', {
+    expression: `document.querySelector('#btn-settings').click()`,
+    awaitPromise: false,
+  });
+  await sleep(1200);
+  const shot3 = await send('Page.captureScreenshot', { format: 'png' });
+  const setOut = OUT.replace(/\.png$/, '-settings.png');
+  fs.writeFileSync(setOut, Buffer.from(shot3.data, 'base64'));
+  console.log('📸', setOut);
 }
 
 try {

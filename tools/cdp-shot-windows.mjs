@@ -62,7 +62,8 @@ async function main() {
   fs.writeFileSync(`${PREFIX}-library.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-library.png`);
 
-  // 编辑窗口
+  // 编辑窗口（按实际窗口尺寸 1000x760 截图）
+  await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `${APP}/?win=editor` });
   await sleep(1800);
   shot = await send('Page.captureScreenshot', { format: 'png' });
