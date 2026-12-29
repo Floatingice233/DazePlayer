@@ -28,4 +28,7 @@ contextBridge.exposeInMainWorld('daze', {
   dialog: {
     pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
   },
+  editor: {
+    open: (trackId) => ipcRenderer.invoke('editor:open', trackId || ''),
+  },
 });

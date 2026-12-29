@@ -680,3 +680,24 @@ body { -webkit-font-smoothing: antialiased; }
 .cover-preview img { width: 100%; height: 100%; object-fit: cover; }
 .cover-actions { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 .cover-actions button { justify-content: flex-start; }
+
+/* ========== 窗口模式：曲库 / 编辑 ========== */
+body.mode-editor .app { grid-template-columns: 1fr; grid-template-rows: 42px 1fr; }
+body.mode-editor .sidebar,
+body.mode-editor .playbar,
+body.mode-editor #view-list,
+body.mode-editor #view-now { display: none !important; }
+body.mode-editor .main { padding: 14px 16px 18px; }
+body.mode-library .editor-window { display: none !important; }
+.editor-window { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+body.mode-editor .source-bar { box-shadow: none; }
+
+/* 编辑窗口的空状态 */
+.editor-empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 40px 24px 90px; text-align: center; color: var(--txt-mute);
+}
+.editor-empty-ico { font-size: 38px; color: var(--accent); opacity: .85; }
+.editor-empty-title { font-size: 15px; font-weight: 600; color: var(--txt-dim); }
+.editor-empty-desc { font-size: 12.5px; line-height: 1.8; }
+body.mode-library .editor-empty { display: none; }

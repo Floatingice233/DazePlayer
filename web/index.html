@@ -21,13 +21,13 @@
 <body>
 <div class="app">
 
-  <!-- 自绘标题栏（Electron 下无边框，浏览器下仅作页头） -->
+  <!-- 自绘标题栏 -->
   <header class="titlebar" id="titlebar">
     <div class="tb-left">
       <span class="tb-logo" data-icon="music"></span>
       <span class="tb-name">听懵你</span>
       <span class="tb-sep"></span>
-      <span class="tb-hint" id="tb-hint">音乐切片</span>
+      <span class="tb-hint" id="tb-hint">曲库</span>
     </div>
     <div class="tb-right" id="tb-controls">
       <button class="tb-btn" id="tb-min" title="最小化" aria-label="最小化"><span data-icon="winMin"></span></button>
@@ -38,7 +38,7 @@
 
   <aside class="sidebar">
     <div class="side-actions">
-      <button id="btn-new" class="primary block"><span data-icon="plus"></span>新建切片</button>
+      <button id="btn-new" class="primary block"><span data-icon="plus"></span>新增歌曲</button>
     </div>
 
     <nav class="nav" aria-label="曲库视图">
@@ -66,30 +66,130 @@
   </aside>
 
   <main class="main">
-    <section class="source-bar">
-      <div class="source-input">
-        <input id="url-input" spellcheck="false"
-          placeholder="粘贴 B站 / 网易云 / QQ音乐 / 酷狗 链接，或填写本地文件的完整路径" />
-        <button id="btn-resolve" class="primary">解析</button>
-      </div>
-      <div class="source-tools">
-        <button id="btn-upload" class="ghost"><span data-icon="folder"></span>选择本地文件</button>
-        <span class="sep"></span>
-        <div class="search-inline">
-          <select id="search-provider" aria-label="搜索来源">
-            <option value="bilibili">B站</option>
-            <option value="netease">网易云</option>
-            <option value="qq">QQ音乐</option>
-            <option value="kugou">酷狗</option>
-          </select>
-          <input id="search-input" placeholder="搜索歌曲或视频" aria-label="搜索关键词" />
-          <button id="btn-search" class="ghost" title="搜索"><span data-icon="search"></span></button>
+    <!-- 编辑窗口（独立 BrowserWindow 才会显示） -->
+    <div id="editor-window" class="editor-window hidden">
+      <section class="source-bar">
+        <div class="source-input">
+          <input id="url-input" spellcheck="false"
+            placeholder="粘贴 B站 / 网易云 / QQ音乐 / 酷狗 链接，或本地文件的完整路径" />
+          <button id="btn-resolve" class="primary">解析</button>
         </div>
-      </div>
-      <div id="search-results" class="search-results hidden"></div>
-    </section>
+        <div class="source-tools">
+          <button id="btn-upload" class="ghost"><span data-icon="folder"></span>选择本地文件</button>
+          <span class="sep"></span>
+          <div class="search-inline">
+            <select id="search-provider" aria-label="搜索来源">
+              <option value="bilibili">B站</option>
+              <option value="netease">网易云</option>
+              <option value="qq">QQ音乐</option>
+              <option value="kugou">酷狗</option>
+            </select>
+            <input id="search-input" placeholder="搜索歌曲或视频" aria-label="搜索关键词" />
+            <button id="btn-search" class="ghost" title="搜索"><span data-icon="search"></span></button>
+          </div>
+        </div>
+        <div id="search-results" class="search-results hidden"></div>
+      </section>
 
-    <!-- 曲目列表 -->
+      <div id="editor-empty" class="editor-empty">
+        <div class="editor-empty-ico" data-icon="scissors"></div>
+        <div class="editor-empty-title">粘贴链接，或者选择本地文件</div>
+        <div class="editor-empty-desc">载入后在波形上拖出想要的片段，存进曲库即可随时播放。</div>
+      </div>
+
+      <section id="editor" class="editor hidden" aria-label="片段编辑器">
+        <div class="meta-row">
+          <div class="cover" id="cover-box"><img id="cover" alt="" /><span data-icon="music"></span></div>
+          <div class="meta-fields">
+            <input id="title-input" class="title-input" placeholder="歌名" aria-label="歌名" />
+            <input id="artist-input" class="artist-input" placeholder="歌手 / UP 主" aria-label="歌手或 UP 主" />
+            <div class="meta-hint" id="meta-hint"></div>
+          </div>
+          <div class="meta-right">
+            <div class="badge" id="source-badge">—</div>
+            <div class="dur" id="dur-label">—</div>
+          </div>
+        </div>
+
+        <div class="wave-wrap" id="wave-wrap">
+          <canvas id="wave"></canvas>
+          <div class="wave-status hidden" id="wave-status">正在分析波形…</div>
+          <div class="wave-tip" id="wave-tip">拖动选择片段 · 单击定位播放头</div>
+        </div>
+
+        <div class="time-row">
+          <span class="now" id="t-cur">0:00.0</span>
+          <div class="sel-info"><span id="sel-label">尚未选择片段</span></div>
+          <span class="total" id="t-total">0:00.0</span>
+        </div>
+
+        <div class="controls">
+          <button id="btn-play" class="round" title="播放 / 暂停（空格）"><span data-icon="play"></span></button>
+          <button id="btn-in" class="ghost" title="将当前播放位置设为入点（I）">⇤ 入点</button>
+          <button id="btn-out" class="ghost" title="将当前播放位置设为出点（O）">出点 ⇥</button>
+          <button id="btn-loop" class="ghost" title="循环试听已选片段"><span data-icon="repeat"></span>试听选区</button>
+          <div class="spacer"></div>
+          <button id="btn-save" class="primary"><span data-icon="check"></span>保存为歌曲</button>
+          <button id="btn-export" class="ghost"><span data-icon="download"></span>导出到本地</button>
+          <button id="btn-lyrics" class="ghost"><span data-icon="lyrics"></span>歌词</button>
+        </div>
+
+        <div id="export-panel" class="panel hidden">
+          <div class="panel-row">
+            <label>格式</label>
+            <select id="exp-format">
+              <option value="m4a">m4a — 复制原始音轨，无损且最快</option>
+              <option value="mp3">mp3 — 192 kbps，兼容性最好</option>
+              <option value="flac">flac — 无损压缩</option>
+              <option value="wav">wav — 未压缩</option>
+            </select>
+          </div>
+          <div class="panel-row">
+            <label>切法</label>
+            <select id="exp-mode">
+              <option value="fast">快速 — 关键帧对齐，数秒完成</option>
+              <option value="exact">精确 — 重新编码，切点毫秒级对齐</option>
+            </select>
+          </div>
+          <div class="panel-row">
+            <label>目录</label>
+            <input id="exp-dir" spellcheck="false" aria-label="导出目录" />
+            <button id="btn-reveal-dir" class="ghost small">打开</button>
+          </div>
+          <div class="panel-row actions">
+            <button id="btn-do-export" class="primary">开始导出</button>
+            <span id="exp-status" class="exp-status"></span>
+          </div>
+        </div>
+
+        <div id="lyrics-panel" class="panel hidden">
+          <div class="panel-row">
+            <label>来源</label>
+            <div class="lyr-sources">
+              <button id="btn-lyr-fetch" class="ghost small">抓取 B站字幕</button>
+              <button id="btn-lyr-asr" class="ghost small">本地识别</button>
+              <button id="btn-lyr-file" class="ghost small">导入 LRC / SRT</button>
+              <span class="lyr-hint">也可以直接把歌词粘贴到下方</span>
+            </div>
+          </div>
+          <div class="panel-row col">
+            <textarea id="lyr-text" spellcheck="false" placeholder="[00:12.34]第一句歌词&#10;[00:18.00]第二句歌词"></textarea>
+          </div>
+          <div class="panel-row">
+            <label>对齐</label>
+            <label class="check"><input type="checkbox" id="lyr-from-source" /> 这些时间以原视频开头为 0，请减去片段起点</label>
+          </div>
+          <div class="panel-row actions">
+            <button id="btn-lyr-apply" class="primary small">应用歌词</button>
+            <button id="btn-lyr-clear" class="ghost small">清除</button>
+            <span id="lyr-status" class="exp-status"></span>
+          </div>
+          <div id="lyr-preview" class="lyr-preview"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 曲库 -->
     <section id="view-list" class="view list-view" aria-label="曲目列表">
       <header class="list-head">
         <h2 id="list-title">全部歌曲</h2>
@@ -105,98 +205,6 @@
         </select>
       </header>
       <div class="track-table" id="track-table"></div>
-    </section>
-
-    <!-- 编辑器 -->
-    <section id="editor" class="editor hidden" aria-label="片段编辑器">
-      <div class="meta-row">
-        <div class="cover" id="cover-box"><img id="cover" alt="" /><span data-icon="music"></span></div>
-        <div class="meta-fields">
-          <input id="title-input" class="title-input" placeholder="歌名" aria-label="歌名" />
-          <input id="artist-input" class="artist-input" placeholder="歌手 / UP 主" aria-label="歌手或 UP 主" />
-          <div class="meta-hint" id="meta-hint"></div>
-        </div>
-        <div class="meta-right">
-          <div class="badge" id="source-badge">—</div>
-          <div class="dur" id="dur-label">—</div>
-        </div>
-      </div>
-
-      <div class="wave-wrap" id="wave-wrap">
-        <canvas id="wave"></canvas>
-        <div class="wave-status hidden" id="wave-status">正在分析波形…</div>
-        <div class="wave-tip" id="wave-tip">拖动选择片段 · 单击定位播放头</div>
-      </div>
-
-      <div class="time-row">
-        <span class="now" id="t-cur">0:00.0</span>
-        <div class="sel-info"><span id="sel-label">尚未选择片段</span></div>
-        <span class="total" id="t-total">0:00.0</span>
-      </div>
-
-      <div class="controls">
-        <button id="btn-play" class="round" title="播放 / 暂停（空格）"><span data-icon="play"></span></button>
-        <button id="btn-in" class="ghost" title="将当前播放位置设为入点（I）">⇤ 入点</button>
-        <button id="btn-out" class="ghost" title="将当前播放位置设为出点（O）">出点 ⇥</button>
-        <button id="btn-loop" class="ghost" title="循环试听已选片段"><span data-icon="repeat"></span>试听选区</button>
-        <div class="spacer"></div>
-        <button id="btn-save" class="primary"><span data-icon="check"></span>保存为歌曲</button>
-        <button id="btn-export" class="ghost"><span data-icon="download"></span>导出到本地</button>
-        <button id="btn-lyrics" class="ghost"><span data-icon="lyrics"></span>歌词</button>
-      </div>
-
-      <div id="export-panel" class="panel hidden">
-        <div class="panel-row">
-          <label>格式</label>
-          <select id="exp-format">
-            <option value="m4a">m4a — 复制原始音轨，无损且最快</option>
-            <option value="mp3">mp3 — 192 kbps，兼容性最好</option>
-            <option value="flac">flac — 无损压缩</option>
-            <option value="wav">wav — 未压缩</option>
-          </select>
-        </div>
-        <div class="panel-row">
-          <label>切法</label>
-          <select id="exp-mode">
-            <option value="fast">快速 — 关键帧对齐，数秒完成</option>
-            <option value="exact">精确 — 重新编码，切点毫秒级对齐</option>
-          </select>
-        </div>
-        <div class="panel-row">
-          <label>目录</label>
-          <input id="exp-dir" spellcheck="false" aria-label="导出目录" />
-          <button id="btn-reveal-dir" class="ghost small">打开</button>
-        </div>
-        <div class="panel-row actions">
-          <button id="btn-do-export" class="primary">开始导出</button>
-          <span id="exp-status" class="exp-status"></span>
-        </div>
-      </div>
-
-      <div id="lyrics-panel" class="panel hidden">
-        <div class="panel-row">
-          <label>来源</label>
-          <div class="lyr-sources">
-            <button id="btn-lyr-fetch" class="ghost small">抓取 B站字幕</button>
-            <button id="btn-lyr-asr" class="ghost small">本地识别</button>
-            <button id="btn-lyr-file" class="ghost small">导入 LRC / SRT</button>
-            <span class="lyr-hint">也可以直接把歌词粘贴到下方</span>
-          </div>
-        </div>
-        <div class="panel-row col">
-          <textarea id="lyr-text" spellcheck="false" placeholder="[00:12.34]第一句歌词&#10;[00:18.00]第二句歌词"></textarea>
-        </div>
-        <div class="panel-row">
-          <label>对齐</label>
-          <label class="check"><input type="checkbox" id="lyr-from-source" /> 这些时间以原视频开头为 0，请减去片段起点</label>
-        </div>
-        <div class="panel-row actions">
-          <button id="btn-lyr-apply" class="primary small">应用歌词</button>
-          <button id="btn-lyr-clear" class="ghost small">清除</button>
-          <span id="lyr-status" class="exp-status"></span>
-        </div>
-        <div id="lyr-preview" class="lyr-preview"></div>
-      </div>
     </section>
 
     <!-- 正在播放 -->
@@ -215,7 +223,7 @@
       <div class="pb-cover" id="pb-cover" title="查看正在播放"><span data-icon="music"></span></div>
       <div class="pb-meta" id="pb-meta" title="查看正在播放">
         <div class="pb-title" id="pb-title">尚未播放</div>
-        <div class="pb-sub" id="pb-sub">在曲库中选择一首，或先创建切片</div>
+        <div class="pb-sub" id="pb-sub">在曲库中选择一首，或先新增歌曲</div>
       </div>
       <button id="pb-like" class="icon-btn" title="标记为喜欢（L）"><span data-icon="heart"></span></button>
     </div>
@@ -249,10 +257,8 @@
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-<!-- 通用对话框宿主 -->
 <div id="dialog-host" class="dialog-host hidden"></div>
 
-<!-- 设置 -->
 <div id="settings-modal" class="dialog-host hidden">
   <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-label="设置">
     <div class="dialog-head">

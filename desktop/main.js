@@ -37,6 +37,7 @@ let tray = null;
 let userDirPath = '';
 let quitting = false;
 let trayHintShown = false;
+let editorWin = null;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -153,11 +154,69 @@ function createWindow(url) {
       }
     }
   });
-  win.on('maximize', () => win.webContents.send('win:state', { maximized: true }));
-  win.on('unmaximize', () => win.webContents.send('win:state', { maximized: false }));
-  win.on('enter-full-screen', () => win.webContents.send('win:state', { maximized: true, fullscreen: true }));
-  win.on('leave-full-screen', () => win.webContents.send('win:state', { maximized: false, fullscreen: false }));
+  attachWindowState(win);
   return win;
+}
+
+/** 把最大化状态推给对应窗口（标题栏按钮要用） */
+function attachWindowState(target) {
+  const send = (state) => {
+    if (target && !target.isDestroyed()) target.webContents.send('win:state', state);
+  };
+  target.on('maximize', () => send({ maximized: true }));
+  target.on('unmaximize', () => send({ maximized: false }));
+  target.on('enter-full-screen', () => send({ maximized: true, fullscreen: true }));
+  target.on('leave-full-screen', () => send({ maximized: false, fullscreen: false }));
+}
+
+/** 编辑窗口：新增歌曲 / 修改已有歌曲都在这里做，主窗口只留曲库 */
+function createEditorWindow(trackId = '') {
+  if (!serverInfo) return;
+  const base = serverInfo.url.replace(/\/$/, '');
+  const target = `${base}/?win=editor${trackId ? `&track=${encodeURIComponent(trackId)}` : ''}`;
+
+  if (editorWin && !editorWin.isDestroyed()) {
+    editorWin.loadURL(target);
+    if (editorWin.isMinimized()) editorWin.restore();
+    editorWin.show();
+    editorWin.focus();
+    return;
+  }
+
+  editorWin = new BrowserWindow({
+    width: 1120,
+    height: 880,
+    minWidth: 900,
+    minHeight: 640,
+    show: true,
+    frame: false,
+    roundedCorners: true,
+    backgroundColor: '#0d0e12',
+    autoHideMenuBar: true,
+    title: '听懵你 · 编辑',
+    icon: path.join(APP_DIR, 'icon.ico'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      preload: path.join(APP_DIR, 'preload.js'),
+      backgroundThrottling: false,
+    },
+  });
+  attachWindowState(editorWin);
+  editorWin.loadURL(target);
+  editorWin.webContents.setWindowOpenHandler(({ url: t }) => {
+    if (/^https?:/i.test(t)) shell.openExternal(t);
+    return { action: 'deny' };
+  });
+  editorWin.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12') editorWin.webContents.toggleDevTools();
+    if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) editorWin.webContents.reload();
+  });
+  editorWin.on('closed', () => {
+    editorWin = null;
+  });
 }
 
 /* ---------------- 托盘 ---------------- */
@@ -245,7 +304,27 @@ async function smokeCheck() {
         bridge: typeof window.daze === 'object',
         titlebar: !!document.querySelector('#titlebar'),
         controlsVisible: !document.querySelector('#tb-controls').classList.contains('hidden'),
+        noEditorInLibrary: !document.querySelector('#editor-window').offsetParent,
+        hasNewSongBtn: document.querySelector('#btn-new').textContent.includes('新增歌曲'),
       })`);
+      // 编辑窗口是否作为独立窗口打开
+      let editorCheck = { created: false };
+      try {
+        await win.webContents.executeJavaScript(`window.daze.editor.open('')`);
+        await new Promise((r) => setTimeout(r, 1800));
+        const extra = BrowserWindow.getAllWindows().filter((w) => w !== win && !w.isDestroyed());
+        editorCheck = { created: extra.length > 0 };
+        if (extra[0]) {
+          editorCheck.urlOk = extra[0].webContents.getURL().includes('win=editor');
+          editorCheck.mode = await extra[0].webContents.executeJavaScript(`document.body.className`);
+          editorCheck.hasSourceBar = await extra[0].webContents.executeJavaScript(
+            `!!document.querySelector('#editor-window .source-bar')`,
+          );
+          extra[0].close();
+        }
+      } catch (e) {
+        editorCheck = { error: e.message };
+      }
       // 对话框自检：打开 → 检查已挂载 → 点确认关闭
       const dialogCheck = await win.webContents.executeJavaScript(`(async () => {
         const p = openDialog({ title: '自检', message: '这是一次界面自检', confirmText: '好的' });
@@ -307,7 +386,7 @@ async function smokeCheck() {
       } catch {
         /* 截图失败不算冒烟失败 */
       }
-      report({ ok: true, ...probe, dialogCheck, winCtrl, trayCheck, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
+      report({ ok: true, ...probe, editorCheck, dialogCheck, winCtrl, trayCheck, ffmpeg: res.ffmpeg && res.ffmpeg.ffmpeg, url: serverInfo.url }, 0);
     } catch (e) {
       clearTimeout(timer);
       report({ ok: false, error: e.message }, 1);
@@ -322,24 +401,34 @@ async function smokeCheck() {
 
 /** 只注册窗口控制相关的 IPC */
 function setupIpc() {
-  ipcMain.handle('win:minimize', () => {
-    if (win && !win.isDestroyed()) win.minimize();
+  // 所有窗口控制都按「发起请求的那个窗口」来，否则编辑窗口的按钮会操作主窗口
+  const winOf = (evt) => BrowserWindow.fromWebContents(evt.sender);
+
+  ipcMain.handle('win:minimize', (evt) => {
+    winOf(evt)?.minimize();
     return { ok: true };
   });
-  ipcMain.handle('win:toggle-max', () => {
-    if (!win || win.isDestroyed()) return { ok: false };
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
-    return { ok: true, maximized: win.isMaximized() };
+  ipcMain.handle('win:toggle-max', (evt) => {
+    const w = winOf(evt);
+    if (!w) return { ok: false };
+    if (w.isMaximized()) w.unmaximize();
+    else w.maximize();
+    return { ok: true, maximized: w.isMaximized() };
   });
-  ipcMain.handle('win:close', () => {
-    if (win && !win.isDestroyed()) win.close();
+  ipcMain.handle('win:close', (evt) => {
+    winOf(evt)?.close();
     return { ok: true };
   });
-  ipcMain.handle('win:is-max', () => ({
-    ok: true,
-    maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
-  }));
+  ipcMain.handle('win:is-max', (evt) => {
+    const w = winOf(evt);
+    return { ok: true, maximized: Boolean(w && w.isMaximized()) };
+  });
+
+  // 主窗口点「新增歌曲 / 修改」→ 开编辑窗口
+  ipcMain.handle('editor:open', (_evt, trackId) => {
+    createEditorWindow(String(trackId || ''));
+    return { ok: true };
+  });
 
   // 渲染进程把「当前在放什么」推过来，用来更新托盘提示与菜单
   ipcMain.on('player:state', (_evt, state) => updateTrayMenu(state || {}));

@@ -41,6 +41,7 @@
     volumeMute: S('<path d="M4.5 9.5h2.8L11 6.2v11.6l-3.7-3.3H4.5z"/><path d="M15 9.5l5 5M20 9.5l-5 5"/>'),
     check: S('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     image: S('<rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5l4.8-4.3 3.6 3.1 2.9-2.4 3.7 3.2"/>'),
+    scissors: S('<circle cx="6.5" cy="7" r="2.3"/><circle cx="6.5" cy="17" r="2.3"/><path d="M8.4 8.5L19 16.3M8.4 15.5L19 7.7"/>'),
 
     // 窗口控制（10×10 视觉重量，配 24 的框）
     winMin: S('<path d="M6 12.5h12"/>'),

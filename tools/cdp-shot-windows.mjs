@@ -1,0 +1,83 @@
+/** 截「曲库窗口」和「编辑窗口」两张图：node tools/cdp-shot-windows.mjs [输出前缀] */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PREFIX = process.argv[2] || 'tools/shot';
+const APP = 'http://127.0.0.1:8787';
+const PORT = 9338;
+const CHROME = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+].find((p) => fs.existsSync(p));
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-win-'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const child = spawn(CHROME, [
+  '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
+  '--no-first-run', '--disable-gpu', '--window-size=1440,900', '--hide-scrollbars', 'about:blank',
+], { stdio: 'ignore', windowsHide: true });
+
+let ws;
+let id = 0;
+const pending = new Map();
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const mid = ++id;
+  pending.set(mid, { resolve, reject });
+  ws.send(JSON.stringify({ id: mid, method, params }));
+  setTimeout(() => pending.has(mid) && (pending.delete(mid), reject(new Error('CDP 超时'))), 30000);
+});
+
+async function main() {
+  let wsUrl = '';
+  for (let i = 0; i < 60 && !wsUrl; i += 1) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      wsUrl = list.find((t) => t.type === 'page')?.webSocketDebuggerUrl || '';
+    } catch {}
+    if (!wsUrl) await sleep(250);
+  }
+  ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => {
+    ws.addEventListener('open', res, { once: true });
+    ws.addEventListener('error', rej, { once: true });
+  });
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+    }
+  });
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  // 曲库窗口
+  await send('Page.navigate', { url: `${APP}/` });
+  await sleep(2000);
+  let shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-library.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-library.png`);
+
+  // 编辑窗口
+  await send('Page.navigate', { url: `${APP}/?win=editor` });
+  await sleep(1800);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-editor.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-editor.png`);
+}
+
+try {
+  await main();
+} catch (e) {
+  console.error('❌', e.message);
+  process.exitCode = 1;
+} finally {
+  try { ws?.close(); } catch {}
+  try { child.kill(); } catch {}
+  await sleep(300);
+  fs.rmSync(profile, { recursive: true, force: true });
+}

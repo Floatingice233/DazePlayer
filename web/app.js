@@ -7,6 +7,11 @@
 
 const $ = (sel) => document.querySelector(sel);
 
+/* 同一个页面服务两种窗口：曲库（主窗口）与编辑（独立窗口） */
+const PAGE_PARAMS = new URLSearchParams(location.search);
+const WINDOW_MODE = PAGE_PARAMS.get('win') === 'editor' ? 'editor' : 'library';
+document.body.classList.add(WINDOW_MODE === 'editor' ? 'mode-editor' : 'mode-library');
+
 const state = {
   tracks: [],
   playlists: [],
@@ -421,7 +426,7 @@ function renderList() {
     const empty = el('div', 'lyr-empty');
     empty.innerHTML = state.tracks.length
       ? '这个列表里还没有歌曲。<br>在曲库中点击曲目右侧的「＋」，即可加入当前歌单。'
-      : '曲库还是空的。<br>把链接粘贴到上方输入框，或点击「选择本地文件」开始。';
+      : '曲库还是空的。<br>点左上角的「新增歌曲」，粘贴链接或选择本地文件开始。';
     table.appendChild(empty);
     return;
   }
@@ -534,6 +539,7 @@ async function removeTrack(track) {
   await api(`/api/tracks/${track.id}`, { method: 'DELETE' });
   if (state.activeId === track.id) stopPlayback();
   await loadLibrary();
+  notifyLibraryChanged();
 }
 
 async function toggleFavorite(id) {
@@ -575,6 +581,7 @@ function currentTrack() {
 
 /** 把播放状态告诉主进程（托盘提示与菜单要用） */
 function notifyPlayerState() {
+  if (WINDOW_MODE !== 'library') return;
   const t = currentTrack();
   window.daze?.player?.notify?.({
     title: t?.title || '',
@@ -814,6 +821,7 @@ async function openResolved(data) {
   $('#lyrics-panel').classList.add('hidden');
   $('#export-panel').classList.add('hidden');
   $('#btn-loop').classList.remove('primary');
+  $('#editor-empty')?.classList.add('hidden');
   showView('editor');
 
   $('#title-input').value = ed.meta.title || '';
@@ -1184,6 +1192,7 @@ async function saveTrack() {
     }
     await loadLibrary();
     await refreshLyricsPanel();
+    notifyLibraryChanged();
   } catch (e) {
     toast(e.message, true);
   }
@@ -1236,6 +1245,20 @@ async function doExport() {
 }
 
 function exportTrack(track) {
+  // 曲库窗口里「导出」直接用默认设置快速导一次，不再跳去编辑器
+  if (WINDOW_MODE === 'library') {
+    (async () => {
+      try {
+        const out = await api('/api/export', { method: 'POST', body: { trackId: track.id } });
+        const name = String(out.file || '').split(/[\\/]/).pop();
+        toast(`已导出：${name || out.file}`);
+        await loadLibrary();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    })();
+    return;
+  }
   state.ed.source = track.source;
   state.ed.meta = { title: track.title, artist: track.artist, cover: track.cover, album: track.album };
   state.ed.start = track.start;
@@ -1253,6 +1276,14 @@ function exportTrack(track) {
 }
 
 async function editTrack(id) {
+  if (WINDOW_MODE === 'library') {
+    openEditorWindow(id);
+    return;
+  }
+  await loadTrackIntoEditor(id);
+}
+
+async function loadTrackIntoEditor(id) {
   try {
     const data = await api(`/api/tracks/${id}`);
     const t = data.track;
@@ -1618,6 +1649,33 @@ function showView(name) {
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
 }
 
+/* ---------------- 编辑窗口（独立 BrowserWindow） ---------------- */
+
+function openEditorWindow(trackId = '') {
+  const bridge = window.daze?.editor;
+  if (bridge?.open) {
+    bridge.open(trackId);
+    return;
+  }
+  // 没有 Electron 时的兜底：开一个弹窗
+  const url = `/?win=editor${trackId ? `&track=${encodeURIComponent(trackId)}` : ''}`;
+  const w = window.open(url, 'daze-editor', 'width=1120,height=880,menubar=no,toolbar=no,location=no,status=no');
+  if (!w) toast('浏览器拦截了弹出窗口，请允许后重试', true);
+}
+
+const libraryChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('daze-library') : null;
+
+/** 编辑窗口改了曲库后，通知主窗口刷新 */
+function notifyLibraryChanged() {
+  libraryChannel?.postMessage({ type: 'changed' });
+}
+
+if (libraryChannel && WINDOW_MODE === 'library') {
+  libraryChannel.onmessage = (ev) => {
+    if (ev.data?.type === 'changed') loadLibrary().catch(() => {});
+  };
+}
+
 /* ---------------- 自绘标题栏 ---------------- */
 
 function setupTitlebar() {
@@ -1860,9 +1918,12 @@ function bindEvents() {
   });
 
   $('#btn-new').addEventListener('click', () => {
+    if (WINDOW_MODE === 'library') {
+      openEditorWindow();
+      return;
+    }
     $('#url-input').focus();
     $('#url-input').select();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.querySelectorAll('.nav-item').forEach((n) => {
@@ -2105,12 +2166,29 @@ async function boot() {
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;
   $('#rate').value = String(state.rate);
-  showView('list');
-
-  try {
-    await loadLibrary();
-  } catch (e) {
-    toast(e.message, true);
+  if (WINDOW_MODE === 'editor') {
+    $('#tb-hint').textContent = '新增歌曲';
+    $('#editor-window').classList.remove('hidden');
+    try {
+      await loadLibrary();
+    } catch (e) {
+      toast(e.message, true);
+    }
+    const trackId = PAGE_PARAMS.get('track');
+    if (trackId) await loadTrackIntoEditor(trackId);
+    else setTimeout(() => $('#url-input')?.focus(), 120);
+  } else {
+    showView('list');
+    try {
+      await loadLibrary();
+    } catch (e) {
+      toast(e.message, true);
+    }
+    notifyPlayerState();
+    // 从编辑窗口切回来时顺手刷新一次，避免看到旧数据
+    window.addEventListener('focus', () => {
+      if (WINDOW_MODE === 'library') loadLibrary().catch(() => {});
+    });
   }
   api('/api/health')
     .then((h) => {
