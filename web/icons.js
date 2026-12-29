@@ -44,6 +44,7 @@
     scissors: S('<circle cx="6.5" cy="7" r="2.3"/><circle cx="6.5" cy="17" r="2.3"/><path d="M8.4 8.5L19 16.3M8.4 15.5L19 7.7"/>'),
     queue: S('<path d="M4 6.5h11M4 12h11M4 17.5h7"/><path d="M16 13.2v6.6l5-3.3z" fill="currentColor" stroke="none"/>'),
     back: S('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
+    chevronDown: S('<path d="M6.5 9.5L12 15l5.5-5.5"/>'),
 
     // 窗口控制（10×10 视觉重量，配 24 的框）
     winMin: S('<path d="M6 12.5h12"/>'),

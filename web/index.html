@@ -204,9 +204,6 @@
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
       <header class="now-top">
         <button id="now-back" class="icon-btn" title="返回曲库"><span data-icon="back"></span></button>
-        <div class="now-tools">
-          <select id="now-quality" class="quality-plain" aria-label="音质" title="点击切换音质"></select>
-        </div>
       </header>
       <div class="now-head">
         <div class="now-title" id="now-title">尚未播放</div>
@@ -248,13 +245,20 @@
   </div>
   <div class="pb-right">
     <button id="pb-mode" class="icon-btn" title="播放模式"><span data-icon="repeat"></span></button>
-    <select id="rate" title="播放速度" aria-label="播放速度">
-      <option value="0.75">0.75×</option>
-      <option value="1" selected>1.0×</option>
-      <option value="1.25">1.25×</option>
-      <option value="1.5">1.5×</option>
-      <option value="2">2.0×</option>
-    </select>
+    <span class="plain-select">
+      <select id="rate" title="播放速度" aria-label="播放速度">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2.0×</option>
+      </select>
+      <span class="plain-select-arrow" data-icon="chevronDown"></span>
+    </span>
+    <span class="plain-select hidden" id="pb-quality-wrap">
+      <select id="pb-quality" title="音质" aria-label="音质"></select>
+      <span class="plain-select-arrow" data-icon="chevronDown"></span>
+    </span>
     <button class="icon-btn" id="vol-ico" title="静音 / 取消静音"><span data-icon="volume"></span></button>
     <input id="vol" type="range" min="0" max="100" value="100" aria-label="音量" />
     <button class="icon-btn" id="btn-queue" title="播放队列"><span data-icon="queue"></span></button>

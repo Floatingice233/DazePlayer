@@ -947,13 +947,14 @@ function renderNowView() {
 }
 
 async function renderNowQuality(track) {
-  const sel = $('#now-quality');
-  if (!sel) return;
+  const sel = $('#pb-quality');
+  const wrap = $('#pb-quality-wrap');
+  if (!sel || !wrap) return;
   if (!track) {
-    sel.classList.add('hidden');
+    wrap.classList.add('hidden');
     return;
   }
-  sel.classList.remove('hidden');
+  wrap.classList.remove('hidden');
   let qualities = track.qualities || [];
   if (!qualities.length) {
     const res = await fetchQualities(track.source);
@@ -2628,7 +2629,7 @@ function bindEvents() {
       api(`/api/tracks/${state.ed.trackId}`, { method: 'PATCH', body: { quality: state.ed.quality } }).catch(() => {});
     }
   });
-  $('#now-quality').addEventListener('change', (e) => {
+  $('#pb-quality').addEventListener('change', (e) => {
     const t = currentTrack();
     if (t) changeTrackQuality(t, e.target.value);
   });
