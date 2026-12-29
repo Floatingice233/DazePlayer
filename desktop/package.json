@@ -1,0 +1,8 @@
+{
+  "name": "daze-player",
+  "productName": "听懵你",
+  "version": "0.1.0",
+  "description": "把视频片段剪成一首歌的本地播放器（Daze）",
+  "main": "main.js",
+  "private": true
+}

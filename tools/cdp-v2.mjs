@@ -1,0 +1,230 @@
+/**
+ * v2 界面冒烟：曲库 / 收藏 / 播放 / 编辑器 / 歌词 / 歌词窗口
+ * 用法：node tools/cdp-v2.mjs [截图前缀]
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PREFIX = process.argv[2] || 'tools/v2';
+const APP = 'http://127.0.0.1:8787/';
+const PORT = 9336;
+
+const CHROME = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+].find((p) => fs.existsSync(p));
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-v2-'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const child = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-gpu',
+    '--autoplay-policy=no-user-gesture-required',
+    '--window-size=1440,900',
+    '--hide-scrollbars',
+    'about:blank',
+  ],
+  { stdio: 'ignore', windowsHide: true },
+);
+
+let ws;
+let msgId = 0;
+const pending = new Map();
+const send = (method, params = {}) =>
+  new Promise((resolve, reject) => {
+    const id = ++msgId;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+    setTimeout(() => {
+      if (pending.has(id)) {
+        pending.delete(id);
+        reject(new Error(`CDP 超时 ${method}`));
+      }
+    }, 40000);
+  });
+
+async function connect() {
+  for (let i = 0; i < 60; i += 1) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const page = list.find((t) => t.type === 'page');
+      if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
+    } catch {}
+    await sleep(250);
+  }
+  throw new Error('连不上 Chrome');
+}
+
+async function evalJs(expression) {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'JS 执行失败');
+  return r?.result?.value;
+}
+
+async function shot(name) {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  const file = `${PREFIX}-${name}.png`;
+  fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+  console.log('📸', file);
+}
+
+const results = [];
+const check = (label, ok, extra = '') => {
+  results.push({ label, ok });
+  console.log(`${ok ? '✅' : '❌'} ${label}${extra ? ` — ${extra}` : ''}`);
+};
+
+async function main() {
+  ws = new WebSocket(await connect());
+  await new Promise((res, rej) => {
+    ws.addEventListener('open', res, { once: true });
+    ws.addEventListener('error', rej, { once: true });
+  });
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    }
+  });
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url: APP });
+  await sleep(1800);
+
+  const rows = await evalJs(`document.querySelectorAll('#track-table .tr').length`);
+  check('曲目表渲染', rows === 3, `${rows} 行`);
+
+  // 自绘标题栏
+  const tb = await evalJs(`({
+    has: !!document.querySelector('#titlebar'),
+    controlsVisible: !document.querySelector('#tb-controls').classList.contains('hidden'),
+    hint: document.querySelector('#tb-hint').textContent,
+  })`);
+  check('自绘标题栏', tb.has && tb.controlsVisible, `hint=${tb.hint}`);
+
+  // 自建对话框：打开 → 显示 → Esc 取消
+  const dlg = await evalJs(`(async () => {
+    const p = openDialog({ title: '对话框自检', message: '浏览器模式下也应该是自绘样式', confirmText: '继续' });
+    await new Promise(r => setTimeout(r, 120));
+    const shown = !!document.querySelector('#dialog-host:not(.hidden) .dialog');
+    const styled = getComputedStyle(document.querySelector('#dialog-host .dialog')).borderRadius;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const value = await p;
+    return { shown, styled, value, closed: document.querySelector('#dialog-host').classList.contains('hidden') };
+  })()`);
+  check('自建对话框', dlg.shown && dlg.value === false && dlg.closed, `圆角 ${dlg.styled}`);
+
+  // 设置弹窗（同一个对话框体系）
+  const settings = await evalJs(`(async () => {
+    document.querySelector('#btn-settings').click();
+    await new Promise(r => setTimeout(r, 1000));
+    const shown = !document.querySelector('#settings-modal').classList.contains('hidden');
+    const hasFields = !!document.querySelector('#set-dir') && !!document.querySelector('#set-asrmodel');
+    const env = (document.querySelector('#set-env') || {}).textContent || '';
+    document.querySelector('#btn-close-settings').click();
+    await new Promise(r => setTimeout(r, 200));
+    const closed = document.querySelector('#settings-modal').classList.contains('hidden');
+    return { shown, hasFields, env, closed };
+  })()`);
+  check('设置弹窗', settings.shown && settings.hasFields && settings.closed, settings.env.slice(0, 46));
+
+  await shot('list');
+
+  // 主题切换
+  const themeBefore = await evalJs(`document.documentElement.dataset.theme`);
+  await evalJs(`document.querySelector('#btn-theme').click()`);
+  await sleep(600);
+  const themeAfter = await evalJs(`document.documentElement.dataset.theme`);
+  check('切换主题', themeAfter !== themeBefore, `${themeBefore} → ${themeAfter}`);
+  await shot('list-light');
+  await evalJs(`document.querySelector('#btn-theme').click()`);
+  await sleep(400);
+
+  // 收藏第一首（断言「切换」而不是「+1」，重复跑也成立）
+  const favBefore = await evalJs(`document.querySelector('#count-fav').textContent`);
+  await evalJs(`document.querySelector('#track-table .tr .tr-acts button:nth-child(1)').click()`);
+  await sleep(700);
+  const favAfter = await evalJs(`document.querySelector('#count-fav').textContent`);
+  check('收藏切换', Number(favAfter) !== Number(favBefore), `${favBefore} → ${favAfter}`);
+
+  // 播放
+  await evalJs(`document.querySelector('#track-table .tr').click()`);
+  await sleep(2600);
+  const play = await evalJs(`({ paused: libAudio.paused, t: libAudio.currentTime, title: document.querySelector('#pb-title').textContent, err: libAudio.error ? libAudio.error.code : 0 })`);
+  check('曲库播放', !play.paused && play.t > 0 && !play.err, `${play.title} @${play.t.toFixed(1)}s`);
+
+  // 正在播放视图
+  await evalJs(`document.querySelector('#pb-lyrics').click()`);
+  await sleep(600);
+  const nowVisible = await evalJs(`!document.querySelector('#view-now').classList.contains('hidden')`);
+  check('正在播放视图', nowVisible === true);
+  await shot('now');
+
+  // 编辑器 + 歌词
+  await evalJs(`document.querySelector('#track-table .tr .tr-acts button:nth-child(3)').click()`);
+  await sleep(2500);
+  const ed = await evalJs(`({ visible: !document.querySelector('#editor').classList.contains('hidden'), peaks: state.ed.peaks ? state.ed.peaks.length : 0 })`);
+  check('编辑器打开', ed.visible === true, `波形点 ${ed.peaks}`);
+  await evalJs(`document.querySelector('#btn-lyrics').click()`);
+  await sleep(500);
+  await evalJs(`(() => {
+    document.querySelector('#lyr-text').value = "[00:02.00]第一句测试歌词\\n[00:07.50]第二句测试歌词\\n[00:13.00]第三句测试歌词";
+    document.querySelector('#btn-lyr-apply').click();
+    return 1;
+  })()`);
+  await sleep(1200);
+  const lyr = await evalJs(`(() => {
+    const t = state.tracks.find(x => x.id === state.ed.trackId);
+    return { lines: t?.lyrics?.lines?.length || 0, status: document.querySelector('#lyr-status').textContent };
+  })()`);
+  check('歌词保存', lyr.lines === 3, `${lyr.lines} 行，状态：${lyr.status}`);
+  await shot('editor-lyrics');
+
+  // 封面对话框
+  const coverDlg = await evalJs(`(async () => {
+    openCoverDialog();
+    await new Promise(r => setTimeout(r, 220));
+    const shown = !!document.querySelector('#dialog-host:not(.hidden) .cover-editor');
+    const acts = [...document.querySelectorAll('#dialog-host [data-act]')].map(b => b.dataset.act);
+    document.querySelector('#dialog-host [data-act="cancel"]').click();
+    await new Promise(r => setTimeout(r, 120));
+    return { shown, acts, closed: document.querySelector('#dialog-host').classList.contains('hidden') };
+  })()`);
+  check(
+    '封面对话框',
+    coverDlg.shown && coverDlg.closed && coverDlg.acts.includes('frame') && coverDlg.acts.includes('file'),
+    coverDlg.acts.join(' / '),
+  );
+
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${failed.length ? '❌' : '✅'} ${results.length - failed.length}/${results.length} 项通过`);
+}
+
+try {
+  await main();
+} catch (e) {
+  console.error('❌ 测试异常:', e.message);
+  process.exitCode = 1;
+} finally {
+  try {
+    ws?.close();
+  } catch {}
+  try {
+    child.kill();
+  } catch {}
+  await sleep(400);
+  fs.rmSync(profile, { recursive: true, force: true });
+}
