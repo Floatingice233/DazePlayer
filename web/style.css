@@ -859,3 +859,44 @@ body[data-bg="photo"] .dialog { background: color-mix(in srgb, var(--elev) 88%, 
 }
 .tr-src { padding-left: 2px; }
 .tr-dur { padding-right: 4px; }
+
+/* ================= 亚克力强度（可用设置里的滑杆调） ================= */
+:root {
+  --glass-blur: 22px;
+  --glass-alpha: 56%;
+  --glass-alpha-photo: 40%;
+}
+
+.titlebar,
+.playbar,
+.sidebar {
+  background: color-mix(in srgb, var(--bg-2) var(--glass-alpha), transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+}
+
+body[data-bg="photo"] .titlebar,
+body[data-bg="photo"] .playbar,
+body[data-bg="photo"] .sidebar {
+  background: color-mix(in srgb, var(--bg-2) var(--glass-alpha-photo), transparent);
+}
+
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .playbar,
+html[data-theme="light"] .sidebar {
+  background: color-mix(in srgb, #ffffff var(--glass-alpha), transparent);
+}
+html[data-theme="light"] body[data-bg="photo"] .titlebar,
+html[data-theme="light"] body[data-bg="photo"] .playbar,
+html[data-theme="light"] body[data-bg="photo"] .sidebar {
+  background: color-mix(in srgb, #ffffff var(--glass-alpha-photo), transparent);
+}
+
+.dialog {
+  backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
+}
+
+/* 设置里的滑杆数值 */
+.field-val { color: var(--txt-mute); font-size: 11px; margin-left: 6px; }
+#set-glass { width: 100%; accent-color: var(--accent); }

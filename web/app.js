@@ -1681,6 +1681,21 @@ function applyBg(mode = 'none') {
   if (sel) sel.value = usePhoto ? 'photo' : 'none';
 }
 
+/** 亚克力强度：0 = 几乎实心，100 = 最通透 */
+function applyGlass(value) {
+  const pct = Math.max(0, Math.min(100, Number(value) || 0));
+  const s = pct / 100;
+  const root = document.documentElement;
+  root.style.setProperty('--glass-blur', `${Math.round(4 + s * 30)}px`);
+  root.style.setProperty('--glass-alpha', `${Math.round(94 - s * 64)}%`);
+  root.style.setProperty('--glass-alpha-photo', `${Math.round(88 - s * 64)}%`);
+  localStorage.setItem('xj.glass', String(Math.round(pct)));
+  const range = $('#set-glass');
+  if (range) range.value = String(Math.round(pct));
+  const label = $('#set-glass-val');
+  if (label) label.textContent = `${Math.round(pct)}%`;
+}
+
 async function pickBackdrop() {
   const pick = window.daze?.backdrop?.pick;
   if (!pick) {
@@ -2151,6 +2166,7 @@ function bindEvents() {
   $('#tb-settings').addEventListener('click', () => openSettings().catch((e) => toast(e.message, true)));
   $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
   $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
+  $('#set-glass').addEventListener('input', (e) => applyGlass(e.target.value));
   $('#settings-modal').addEventListener('mousedown', (e) => {
     if (e.target.id === 'settings-modal') $('#settings-modal').classList.add('hidden');
   });
@@ -2213,6 +2229,7 @@ async function boot() {
   applyMode();
   applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
   applyBg(localStorage.getItem('xj.bg') || 'none');
+  applyGlass(localStorage.getItem('xj.glass') ?? 60);
   setVolume(state.volume);
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;
