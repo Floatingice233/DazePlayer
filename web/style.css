@@ -796,3 +796,58 @@ body[data-bg="photo"] .dialog { background: color-mix(in srgb, var(--elev) 88%, 
 .main { padding: 14px 18px 22px; }
 .tr { padding: 7px 10px; }
 .now-cover { width: 150px; height: 150px; }
+
+/* ================= 放大：底部播放条 + 行操作按钮 ================= */
+
+/* 播放条整体加高，左侧信息与右侧控制在垂直方向更舒展 */
+.app { grid-template-rows: 42px 1fr 88px; }
+.playbar { grid-template-columns: 330px 1fr 272px; padding: 0 22px; gap: 18px; }
+.pb-left { gap: 12px; }
+.pb-cover { width: 54px; height: 54px; border-radius: 12px; font-size: 22px; }
+.pb-title { font-size: 15px; }
+.pb-sub { font-size: 12px; }
+.pb-left .icon-btn { font-size: 18px; padding: 8px; }
+
+.pb-buttons { gap: 14px; }
+.pb-buttons .round { width: 48px; height: 48px; font-size: 19px; }
+.pb-buttons .round.small { width: 36px; height: 36px; font-size: 15px; }
+.pb-buttons .icon-btn { font-size: 20px; padding: 8px; }
+
+.pb-progress { max-width: 640px; gap: 12px; font-size: 12px; }
+.bar { height: 6px; }
+.bar:hover { height: 8px; }
+.bar-dot { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
+
+.pb-right { gap: 10px; }
+.pb-right select#rate { font-size: 12px; padding: 5px 9px; }
+.pb-right input[type=range] { min-width: 96px; }
+
+/* 曲目行右侧操作：图标更大、点击区域更宽松 */
+.tr { grid-template-columns: 28px 1fr 96px 60px 158px; }
+.tr-acts { gap: 4px; }
+.tr-acts button { padding: 6px; font-size: 17px; border-radius: 8px; }
+.tr-acts.has-fav { opacity: .85; }
+
+/* ================= 再放大一档：播放条 / 行操作 ================= */
+.app { grid-template-rows: 42px 1fr 96px; }
+.playbar { grid-template-columns: 340px 1fr 280px; }
+.pb-cover { width: 58px; height: 58px; font-size: 24px; }
+.pb-title { font-size: 15px; }
+.pb-left .icon-btn { font-size: 20px; padding: 9px; }
+
+.pb-buttons { gap: 16px; }
+.pb-buttons .round { width: 54px; height: 54px; font-size: 21px; }
+.pb-buttons .round.small { width: 40px; height: 40px; font-size: 16px; }
+.pb-buttons .icon-btn { font-size: 22px; padding: 9px; }
+
+.pb-progress { font-size: 12px; gap: 13px; }
+.bar { height: 8px; }
+.bar:hover { height: 10px; }
+.bar-dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+
+.pb-right select#rate { font-size: 12px; padding: 6px 10px; }
+.pb-right input[type=range] { min-width: 104px; }
+
+.tr { grid-template-columns: 30px 1fr 96px 60px 168px; padding: 9px 12px; }
+.tr-acts { gap: 5px; }
+.tr-acts button { padding: 7px; font-size: 19px; border-radius: 9px; }
