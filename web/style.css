@@ -1509,3 +1509,14 @@ select.daze-native { display: none !important; }
 body.mode-editor .app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 body.mode-editor .main { padding-top: 46px; }
 body.now-mode .main { padding-top: 46px; }
+
+/* ================= TingMuni 新 Logo 与品牌名 ================= */
+.tb-logo { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; display: inline-flex; flex: none; }
+.tb-name { font-size: 14px; font-weight: 800; letter-spacing: .4px; color: #141826; }
+html[data-theme="dark"] .tb-name {
+  background: linear-gradient(90deg, #c7b6ff 0%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-theme="light"] .tb-name { color: #141826; }

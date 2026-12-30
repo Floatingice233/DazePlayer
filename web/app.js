@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================
-   听懵你 · 前端 v2
+   TingMuni · 前端 v2
    曲库（喜欢 / 歌单 / 排序）· 切片编辑器 · 在线播放 · 歌词
    ========================================================= */
 
@@ -1362,7 +1362,10 @@ async function openStatsDialog() {
     { num: fmtHumanDuration(s.totalSeconds), label: '累计听歌时长' },
     { num: `${s.totalPlays} 次`, label: '累计播放' },
     { num: `${s.distinctTracks} 首`, label: '听过的歌曲' },
-    { num: `${s.distinctArtists} 位`, label: '听过的歌手' },
+    {
+      num: s.activeDay ? `${s.activeDay.date.slice(5)} · ${fmtHumanDuration(s.activeDay.seconds)}` : '—',
+      label: '最活跃的一天',
+    },
     { num: fmtHumanDuration(s.todaySeconds), label: '今日已听' },
     { num: fmtHumanDuration(s.weekSeconds), label: '最近 7 天' },
   ];
@@ -1380,15 +1383,6 @@ async function openStatsDialog() {
       return `<div class="stat-bar-col" title="${escapeHtml(tip)}"><div class="stat-bar-track"><div class="stat-bar-fill" style="height:${pct}%"></div></div><div class="stat-bar-date">${label}</div></div>`;
     })
     .join('');
-
-  const artistRows = s.topArtists.length
-    ? s.topArtists
-        .map(
-          (a, i) =>
-            `<div class="stat-row"><span class="stat-rank">${i + 1}</span><span class="stat-name">${escapeHtml(a.name)}</span><span class="stat-meta">${escapeHtml(fmtHumanDuration(a.seconds))} · ${a.plays} 次</span></div>`,
-        )
-        .join('')
-    : '<div class="lyr-empty">暂无数据</div>';
 
   const trackRows = s.topTracks.length
     ? s.topTracks
@@ -1414,10 +1408,7 @@ async function openStatsDialog() {
         <div class="stat-section-title">近 30 天</div>
         <div class="stat-bars">${barsHtml}</div>
       </div>
-      <div class="stat-cols">
-        <div class="stat-section"><div class="stat-section-title">最常听的歌手</div>${artistRows}</div>
-        <div class="stat-section"><div class="stat-section-title">最常听的歌曲</div>${trackRows}</div>
-      </div>
+      <div class="stat-section"><div class="stat-section-title">最常听的歌曲</div>${trackRows}</div>
       ${empty ? '<div class="stat-empty">还没有听歌记录，播放一首歌后这里就会出现统计。</div>' : ''}
     </div>
     <div class="dialog-foot"><button class="primary" data-act="close">关闭</button></div>`;

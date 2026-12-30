@@ -1,5 +1,5 @@
 /**
- * 打包成免安装的 Windows 绿色版：dist/听懵你/听懵你.exe
+ * 打包成免安装的 Windows 绿色版：dist/TingMuni/TingMuni.exe
  * 不依赖 npm —— 直接从镜像下载官方 Electron 运行时，解压后把 app 塞进 resources/app。
  *
  * 用法：node tools/build-electron.mjs [--skip-download]
@@ -18,7 +18,7 @@ const ZIP_URL = `https://registry.npmmirror.com/-/binary/electron/v${VERSION}/${
 const CACHE = path.join(ROOT, 'tools', '.cache', ZIP_NAME);
 const RCEDIT = path.join(ROOT, 'tools', '.cache', 'rcedit-x64.exe');
 const DIST = path.join(ROOT, 'dist');
-const EXE_NAME = '听懵你.exe';
+const EXE_NAME = 'TingMuni.exe';
 const SKIP_DOWNLOAD = process.argv.includes('--skip-download');
 
 /** --out <目录> 可以指到工作区外面（工作区目录的权限会让 Chromium 起不来，见 README） */
@@ -26,7 +26,7 @@ function argValue(name) {
   const i = process.argv.indexOf(name);
   return i > 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : '';
 }
-const OUT = argValue('--out') ? path.resolve(argValue('--out')) : path.join(DIST, '听懵你');
+const OUT = argValue('--out') ? path.resolve(argValue('--out')) : path.join(DIST, 'TingMuni');
 
 const log = (...a) => console.log(...a);
 
@@ -137,8 +137,8 @@ async function main() {
       await run(RCEDIT, [finalExe, '--set-icon', icon]);
       await run(RCEDIT, [
         finalExe,
-        '--set-version-string', 'ProductName', '听懵你',
-        '--set-version-string', 'FileDescription', '听懵你（Daze）· 音乐切片',
+        '--set-version-string', 'ProductName', 'TingMuni',
+        '--set-version-string', 'FileDescription', 'TingMuni（Daze）· 音乐切片',
         '--set-version-string', 'CompanyName', 'Daze',
         '--set-file-version', '0.1.0',
         '--set-product-version', '0.1.0',
@@ -152,9 +152,9 @@ async function main() {
   fs.writeFileSync(
     path.join(OUT, '使用说明.txt'),
     [
-      '听懵你（Daze）· 绿色版',
+      'TingMuni（Daze）· 绿色版',
       '',
-      '双击「听懵你.exe」即可启动，不需要安装、不需要管理员权限。',
+      '双击「TingMuni.exe」即可启动，不需要安装、不需要管理员权限。',
       '',
       '· 曲库、下载、缓存都保存在本文件夹的 data\\ 目录里，整个文件夹拷走就能带走全部数据。',
       '· 需要系统里有 ffmpeg（已加入 PATH），或者在 config.json 里写死 ffmpeg / ffprobe 的绝对路径。',

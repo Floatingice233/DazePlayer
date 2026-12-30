@@ -1,10 +1,10 @@
 {
   "name": "daze-player",
-  "productName": "听懵你",
+  "productName": "TingMuni",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "听懵你（Daze）· 把视频片段剪成一首歌的桌面播放器",
+  "description": "TingMuni（Daze）· 把视频片段剪成一首歌的桌面播放器",
   "scripts": {
     "dev": "node tools/dev-server.mjs",
     "build": "node tools/build-electron.mjs",

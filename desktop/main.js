@@ -100,7 +100,7 @@ function createWindow(url) {
     roundedCorners: true,
     backgroundColor: '#0d0e12',
     autoHideMenuBar: true,
-    title: '听懵你',
+    title: 'TingMuni',
     icon: iconPath(),
     webPreferences: {
       contextIsolation: true,
@@ -148,7 +148,7 @@ function createWindow(url) {
       trayHintShown = true;
       try {
         tray.displayBalloon({
-          title: '听懵你',
+          title: 'TingMuni',
           content: '已缩到托盘，音乐继续播放。右键托盘图标可以退出。',
           iconType: 'info',
         });
@@ -196,7 +196,7 @@ function createEditorWindow(trackId = '') {
     roundedCorners: true,
     backgroundColor: '#0d0e12',
     autoHideMenuBar: true,
-    title: '听懵你 · 编辑',
+    title: 'TingMuni · 编辑',
     icon: iconPath(),
     webPreferences: {
       contextIsolation: true,
@@ -268,7 +268,7 @@ function showMainWindow() {
 function updateTrayMenu(state = {}) {
   if (!tray) return;
   const playing = Boolean(state.playing);
-  const label = state.title ? `${state.title}${state.artist ? ` - ${state.artist}` : ''}` : '听懵你';
+  const label = state.title ? `${state.title}${state.artist ? ` - ${state.artist}` : ''}` : 'TingMuni';
   tray.setToolTip(label);
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -279,7 +279,7 @@ function updateTrayMenu(state = {}) {
       { label: '下一首', click: () => sendPlayerCmd('next') },
       { type: 'separator' },
       {
-        label: '退出听懵你',
+        label: '退出TingMuni',
         click: () => {
           quitting = true;
           app.quit();
@@ -642,7 +642,7 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.daze.player');
+    app.setAppUserModelId('com.tingmuni.player');
     try {
       const { url } = await boot();
       setupIpc();
@@ -660,7 +660,7 @@ if (!gotLock) {
         app.exit(1);
       } else {
         const { dialog } = require('electron');
-        dialog.showErrorBox('听懵你 启动失败', String((err && err.stack) || err));
+        dialog.showErrorBox('TingMuni 启动失败', String((err && err.stack) || err));
         app.quit();
       }
     }
