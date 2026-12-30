@@ -1418,5 +1418,12 @@ body[data-bg="photo"] .editor-dialog .editor { background: transparent; backdrop
   color: #fff; font-size: 11px;
 }
 .tr-check.checked { background: var(--accent); border-color: var(--accent); }
-.tr.checked { background: var(--accent-soft); }
-.tr.checked.playing { background: var(--row-active); }
+.tr.checked { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.tr.checked:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.tr.checked .tr-title { font-weight: 650; }
+.tr.checked .tr-idx { color: var(--accent); }
+/* 图片背景模式下 .tr 有一条更高优先级的半透明白底，会盖掉选中高亮，这里补上同优先级的规则 */
+body[data-bg="photo"] .tr.checked { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+body[data-bg="photo"] .tr.checked:hover { background: color-mix(in srgb, var(--accent) 42%, transparent); }
+.tr.checked.playing,
+body[data-bg="photo"] .tr.checked.playing { background: color-mix(in srgb, var(--row-active) 72%, var(--accent) 28%); }
