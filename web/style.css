@@ -1541,3 +1541,49 @@ html[data-theme="light"] .tb-name .wm-dark { display: block; }
 .tb-name .wm { height: 30px !important; width: auto; display: none; }
 html[data-theme="dark"] .tb-name .wm-white { display: block; }
 html[data-theme="light"] .tb-name .wm-dark { display: block; }
+
+/* ================= 新增歌曲页：与设置一致的简约卡片风 ================= */
+body.mode-editor .main { padding: 46px 20px 24px; align-items: center; }
+.editor-window { width: 100%; max-width: 760px; margin: 0 auto; }
+body.mode-editor .editor-window .source-bar {
+  flex: none !important;
+  width: 100%;
+  background: var(--bg-2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm) !important;
+  padding: 22px 24px 20px;
+  gap: 16px;
+}
+.add-head { display: flex; flex-direction: column; gap: 4px; }
+.add-title { font-size: 17px; font-weight: 650; color: var(--txt); }
+.add-sub { font-size: 12px; color: var(--txt-dim); }
+.editor-window .source-tabs { margin-top: 2px; }
+.editor-window .source-input input,
+.editor-window .search-inline input { height: 42px; }
+.editor-window .search-inline .daze-select-btn { height: 42px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; }
+.editor-window .source-input .primary,
+.editor-window .search-inline .primary { height: 42px; }
+body.mode-editor .editor-window .search-results {
+  flex: none !important;
+  max-height: 44vh;
+  overflow-y: auto;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 4px 0 0;
+  margin-top: 2px;
+}
+body.mode-editor .editor-window .search-results .sr-item { padding: 9px 8px; }
+body[data-source-mode="file"] .source-panel[data-panel="file"] { flex: none !important; }
+body[data-source-mode="file"] .editor-window .drop-zone { flex: none !important; min-height: 200px; padding: 34px 16px; }
+.editor-window .drop-ico { font-size: 48px; }
+.editor-window .drop-title { font-size: 20px; }
+.editor-window .drop-hint { font-size: 15px; }
+.editor-window .editor-empty { display: none !important; }
+
+/* 传入文件面板在卡片里铺满整行 */
+body[data-source-mode="file"] .source-panel[data-panel="file"] { display: block !important; width: 100%; }
+body[data-source-mode="file"] .editor-window .drop-zone { width: 100%; }

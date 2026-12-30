@@ -67,6 +67,10 @@
   <main class="main">
     <div id="editor-window" class="editor-window hidden">
       <section class="source-bar">
+        <div class="add-head">
+          <div class="add-title">新增歌曲</div>
+          <div class="add-sub">粘贴链接、传入文件，或搜索歌曲</div>
+        </div>
         <div class="source-tabs" role="tablist" aria-label="添加方式">
           <button class="source-tab active" data-mode="url" role="tab"><span data-icon="link"></span>输入链接</button>
           <button class="source-tab" data-mode="file" role="tab"><span data-icon="folder"></span>传入文件</button>
@@ -101,9 +105,8 @@
             <button id="btn-search" class="primary" title="搜索"><span data-icon="search"></span>搜索</button>
           </div>
         </div>
+        <div id="search-results" class="search-results hidden"></div>
       </section>
-
-      <div id="search-results" class="search-results hidden"></div>
 
       <div id="editor-empty" class="editor-empty">
         <div class="editor-empty-ico" data-icon="scissors"></div>
@@ -358,22 +361,12 @@
       </div>
       <div class="settings-panels">
         <section class="settings-panel" data-panel="general">
-          <div class="field-row">
-            <div class="field">
-              <label for="set-theme">主题</label>
-              <select id="set-theme">
-                <option value="auto">跟随系统</option>
-                <option value="dark">深色</option>
-                <option value="light">浅色</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="set-closetray">关闭窗口时</label>
-              <select id="set-closetray">
-                <option value="tray">缩到托盘继续播放</option>
-                <option value="quit">直接退出</option>
-              </select>
-            </div>
+          <div class="field">
+            <label for="set-closetray">关闭窗口时</label>
+            <select id="set-closetray">
+              <option value="tray">缩到托盘继续播放</option>
+              <option value="quit">直接退出</option>
+            </select>
           </div>
           <div class="field">
             <label for="set-dir">下载目录</label>
@@ -400,6 +393,14 @@
         </section>
 
         <section class="settings-panel hidden" data-panel="appearance">
+          <div class="field">
+            <label for="set-theme">主题</label>
+            <select id="set-theme">
+              <option value="auto">跟随系统</option>
+              <option value="dark">深色</option>
+              <option value="light">浅色</option>
+            </select>
+          </div>
           <div class="field">
             <label>主题色</label>
             <div class="swatches" id="set-accent">
