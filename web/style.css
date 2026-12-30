@@ -1488,3 +1488,6 @@ select.daze-native { display: none !important; }
 .ctx-menu.compact { padding: 4px; min-width: 0; max-width: 280px; }
 .ctx-menu.compact .ctx-item { padding: 6px 10px; font-size: 12px; }
 .pb-right input[type=range] { flex: 0 0 84px; width: 84px; min-width: 0; max-width: 84px; }
+
+/* 播放条右侧控件整体靠右对齐（播放条本身已有 22px 右边距，不会贴边） */
+.pb-right { justify-content: flex-end; padding-right: 2px; }
