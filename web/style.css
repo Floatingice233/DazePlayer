@@ -1347,3 +1347,22 @@ body[data-source-mode="file"] .editor-window .source-bar {
 body[data-source-mode="file"] .source-panel[data-panel="file"] { flex: 1; min-height: 0; display: flex; }
 body[data-source-mode="file"] .drop-zone { flex: 1; min-height: 220px; padding: 48px 16px; }
 body[data-source-mode="file"] .editor-empty { display: none; }
+
+/* 修正：图片背景模式下 .source-bar 也被上了半透明白底（选择器优先级更高），
+   导致编辑窗口顶部仍有一块白色图块。这里强制透明并去掉模糊。 */
+body[data-bg="photo"] .editor-window .source-bar {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.editor-window .source-bar {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  gap: 18px;
+}
+.editor-window .source-input { gap: 12px; }
+.drop-zone { gap: 10px; }
+.drop-ico { font-size: 60px; }
+.drop-title { font-size: 24px; }
+.drop-hint { font-size: 20px; }
