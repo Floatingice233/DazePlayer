@@ -152,6 +152,9 @@ async function main() {
     const shown = !modal.classList.contains('hidden');
     const blocked = document.elementFromPoint(40, 300)?.id === 'add-modal';
     const focus = document.activeElement?.id;
+    const editorOverlay = document.querySelector('#editor-modal');
+    const editorAbove = !editorOverlay.closest('.app')
+      && Number(getComputedStyle(editorOverlay).zIndex) > Number(getComputedStyle(modal).zIndex);
     document.querySelector('#btn-close-add').click();
     await wait(200);
     const closed = modal.classList.contains('hidden');
@@ -163,11 +166,11 @@ async function main() {
     await wait(200);
     modal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     const backdropClosed = modal.classList.contains('hidden');
-    return { shown, blocked, focus, w: Math.round(r.width), h: Math.round(r.height), closed, escClosed, backdropClosed };
+    return { shown, blocked, focus, w: Math.round(r.width), h: Math.round(r.height), closed, escClosed, backdropClosed, editorAbove };
   })()`);
   check(
     '新增歌曲模态',
-    addModal.shown && addModal.blocked && addModal.closed && addModal.escClosed && addModal.backdropClosed,
+    addModal.shown && addModal.blocked && addModal.closed && addModal.escClosed && addModal.backdropClosed && addModal.editorAbove,
     `${addModal.w}×${addModal.h} / 焦点 ${addModal.focus}`,
   );
 
