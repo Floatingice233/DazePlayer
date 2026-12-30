@@ -1520,3 +1520,17 @@ html[data-theme="dark"] .tb-name {
   color: transparent;
 }
 html[data-theme="light"] .tb-name { color: #141826; }
+
+/* ================= TingMuni 定制字标（深色用白字，浅色用深色字） ================= */
+.tb-logo { width: 24px; height: 24px; border-radius: 6px; }
+.tb-name {
+  display: inline-flex; align-items: center; height: 26px;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: var(--txt) !important;
+  -webkit-text-fill-color: currentColor;
+}
+.tb-name .wm { height: 26px; width: auto; display: none; }
+html[data-theme="dark"] .tb-name .wm-white { display: block; }
+html[data-theme="light"] .tb-name .wm-dark { display: block; }
