@@ -141,6 +141,36 @@ async function main() {
   })()`);
   check('设置弹窗', settings.shown && settings.hasFields && settings.closed, settings.env.slice(0, 46));
 
+  // 新增歌曲：主窗口内模态，打开时主界面被遮罩挡住
+  const addModal = await evalJs(`(async () => {
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+    const modal = document.querySelector('#add-modal');
+    const panel = document.querySelector('#editor-window');
+    document.querySelector('#btn-new').click();
+    await wait(400);
+    const r = panel.getBoundingClientRect();
+    const shown = !modal.classList.contains('hidden');
+    const blocked = document.elementFromPoint(40, 300)?.id === 'add-modal';
+    const focus = document.activeElement?.id;
+    document.querySelector('#btn-close-add').click();
+    await wait(200);
+    const closed = modal.classList.contains('hidden');
+    document.querySelector('#btn-new').click();
+    await wait(200);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const escClosed = modal.classList.contains('hidden');
+    document.querySelector('#btn-new').click();
+    await wait(200);
+    modal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    const backdropClosed = modal.classList.contains('hidden');
+    return { shown, blocked, focus, w: Math.round(r.width), h: Math.round(r.height), closed, escClosed, backdropClosed };
+  })()`);
+  check(
+    '新增歌曲模态',
+    addModal.shown && addModal.blocked && addModal.closed && addModal.escClosed && addModal.backdropClosed,
+    `${addModal.w}×${addModal.h} / 焦点 ${addModal.focus}`,
+  );
+
   await shot('list');
 
   // 主题切换

@@ -2892,6 +2892,20 @@ async function pickBackdrop() {
 
 /* ---------------- 编辑窗口（独立 BrowserWindow） ---------------- */
 
+/** 打开「新增歌曲」模态面板（主窗口变暗并暂停交互） */
+function openAddModal() {
+  const modal = $('#add-modal');
+  if (!modal) return;
+  $('#search-results')?.classList.add('hidden');
+  modal.classList.remove('hidden');
+  setSourceMode('url');
+}
+
+function closeAddModal() {
+  $('#add-modal')?.classList.add('hidden');
+  $('#search-results')?.classList.add('hidden');
+}
+
 function openEditorWindow(trackId = '') {
   const bridge = window.daze?.editor;
   if (bridge?.open) {
@@ -3227,11 +3241,16 @@ function bindEvents() {
 
   $('#btn-new').addEventListener('click', () => {
     if (WINDOW_MODE === 'library') {
-      openEditorWindow();
+      openAddModal();
       return;
     }
     $('#url-input').focus();
     $('#url-input').select();
+  });
+
+  $('#btn-close-add')?.addEventListener('click', closeAddModal);
+  $('#add-modal')?.addEventListener('mousedown', (ev) => {
+    if (ev.target === $('#add-modal')) closeAddModal();
   });
 
   document.querySelectorAll('.nav-item').forEach((n) => {
@@ -3501,7 +3520,7 @@ function bindEvents() {
     b.addEventListener('click', () => setSourceMode(b.dataset.mode));
   });
   const dropZone = $('#drop-zone');
-  const editorWindow = $('#editor-window');
+  const editorWindow = $('#add-modal') || $('#editor-window');
   const hasFiles = (ev) => [...(ev.dataTransfer?.types || [])].includes('Files');
   if (editorWindow && dropZone) {
     dropZone.addEventListener('click', (ev) => {
@@ -3586,6 +3605,14 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      $('#search-results')?.classList.add('hidden');
+      if (!$('#editor-modal').classList.contains('hidden')) closeEditorModal();
+      else if (!$('#settings-modal').classList.contains('hidden')) $('#settings-modal').classList.add('hidden');
+      else if (!$('#add-modal').classList.contains('hidden')) closeAddModal();
+      else if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) toggleQueuePanel(false);
+      return;
+    }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (e.key === ' ') {
       e.preventDefault();
@@ -3600,12 +3627,6 @@ function bindEvents() {
       if (state.activeId) toggleFavorite(state.activeId);
     } else if (e.key === 'n' || e.key === 'N') playNext(false);
     else if (e.key === 'p' || e.key === 'P') playPrev();
-    else if (e.key === 'Escape') {
-      $('#search-results').classList.add('hidden');
-      $('#settings-modal').classList.add('hidden');
-      toggleQueuePanel(false);
-      closeEditorModal();
-    }
   });
 }
 
@@ -3663,7 +3684,7 @@ async function boot() {
   $('#rate').value = String(state.rate);
   if (WINDOW_MODE === 'editor') {
     $('#tb-hint').textContent = '新增歌曲';
-    $('#editor-window').classList.remove('hidden');
+    $('#add-modal').classList.remove('hidden');
     try {
       await loadLibrary();
     } catch (e) {

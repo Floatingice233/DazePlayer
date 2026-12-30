@@ -102,13 +102,14 @@ async function main() {
   await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','auto')` });
   await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','none')` });
 
-  // 编辑窗口（按实际窗口尺寸 1000x760 截图）
-  await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `${APP}/?win=editor` });
-  await sleep(1800);
+  // 新增歌曲模态（主窗口变暗 + 居中面板）
+  await send('Page.navigate', { url: `${APP}/` });
+  await sleep(2000);
+  await send('Runtime.evaluate', { expression: `document.querySelector('#btn-new').click()` });
+  await sleep(600);
   shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(`${PREFIX}-editor.png`, Buffer.from(shot.data, 'base64'));
-  console.log('📸', `${PREFIX}-editor.png`);
+  fs.writeFileSync(`${PREFIX}-add-modal.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-add-modal.png`);
 
   // 三态切换：传入文件 / 查找
   for (const [mode, suffix] of [['file', 'editor-file'], ['search', 'editor-search']]) {
@@ -118,29 +119,30 @@ async function main() {
     fs.writeFileSync(`${PREFIX}-${suffix}.png`, Buffer.from(shot.data, 'base64'));
     console.log('📸', `${PREFIX}-${suffix}.png`);
   }
+  await send('Runtime.evaluate', { expression: `document.querySelector('#btn-close-add').click()` });
 
-  // 载入一首歌的编辑窗口（能看到音质下拉框）
+  // 深色 + 图片背景下的新增歌曲模态
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo'); localStorage.setItem('xj.theme','dark')` });
+  await send('Page.reload');
+  await sleep(2200);
+  await send('Runtime.evaluate', { expression: `document.querySelector('#btn-new').click()` });
+  await sleep(600);
+  shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(`${PREFIX}-add-modal-photo-dark.png`, Buffer.from(shot.data, 'base64'));
+  console.log('📸', `${PREFIX}-add-modal-photo-dark.png`);
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','auto'); localStorage.setItem('xj.bg','none')` });
+
+  // 旧版独立编辑窗口载入曲目（保留给回归测试）
   const lib = await (await fetch(`${APP}/api/library`)).json();
   const firstId = lib.tracks?.[0]?.id;
   if (firstId) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `${APP}/?win=editor&track=${encodeURIComponent(firstId)}` });
     await sleep(3200);
     shot = await send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(`${PREFIX}-editor-track.png`, Buffer.from(shot.data, 'base64'));
     console.log('📸', `${PREFIX}-editor-track.png`);
   }
-
-  // 新增歌曲页在图片背景下的纯色表现（深色 / 浅色各一张）
-  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo')` });
-  for (const [theme, suffix] of [['dark', 'editor-photo-dark'], ['light', 'editor-photo-light']]) {
-    await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','${theme}')` });
-    await send('Page.navigate', { url: `${APP}/?win=editor` });
-    await sleep(1800);
-    shot = await send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(`${PREFIX}-${suffix}.png`, Buffer.from(shot.data, 'base64'));
-    console.log('📸', `${PREFIX}-${suffix}.png`);
-  }
-  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','auto'); localStorage.setItem('xj.bg','none')` });
 }
 
 try {
