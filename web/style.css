@@ -1491,3 +1491,21 @@ select.daze-native { display: none !important; }
 
 /* 播放条右侧控件整体靠右对齐（播放条本身已有 22px 右边距，不会贴边） */
 .pb-right { justify-content: flex-end; padding-right: 2px; }
+
+/* ================= 无边式顶栏：悬浮透明、无底边，内容延伸到窗口顶部 ================= */
+.app { grid-template-rows: 1fr 94px; }
+.titlebar {
+  position: fixed; top: 0; left: 0; right: 0; height: 42px;
+  z-index: 80;
+  background: transparent !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sidebar { grid-row: 1; padding-top: 46px; }
+.main { grid-row: 1; padding-top: 46px; }
+.playbar { grid-row: 2; }
+body.mode-editor .app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+body.mode-editor .main { padding-top: 46px; }
+body.now-mode .main { padding-top: 46px; }
