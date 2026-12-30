@@ -234,8 +234,9 @@ function showMenu(x, y, items) {
   const menu = el('div', 'ctx-menu');
   for (const it of items) {
     if (!it) continue;
-    const row = el('div', 'ctx-item', it.label);
+    const row = el('div', `ctx-item${it.current ? ' current' : ''}${it.disabled ? ' disabled' : ''}`, it.label);
     row.addEventListener('click', () => {
+      if (it.disabled) return;
       menu.remove();
       it.action();
     });
@@ -2604,6 +2605,78 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
 
+/* ---------------- 主题化下拉菜单（替代原生 select 弹层） ---------------- */
+
+const selectSyncers = [];
+
+function syncSelects() {
+  for (const fn of selectSyncers) fn();
+}
+
+/** 把每个原生 select 换成主题化的按钮 + 弹出菜单，原 select 保留并照常触发 change */
+function enhanceSelects() {
+  document.querySelectorAll('select').forEach((sel) => {
+    if (sel.dataset.daze === '1') return;
+    sel.dataset.daze = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'daze-select';
+    const inPlain = Boolean(sel.closest('.plain-select'));
+    if (inPlain) wrap.classList.add('is-plain');
+    if (sel.classList.contains('hidden')) wrap.classList.add('hidden');
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add('daze-native');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `daze-select-btn${inPlain ? ' plain' : ''}`;
+    const label = el('span', 'daze-select-label');
+    btn.appendChild(label);
+    if (!inPlain) {
+      const arrow = el('span', 'daze-select-arrow');
+      arrow.innerHTML = window.iconHtml('chevronDown');
+      btn.appendChild(arrow);
+    }
+    wrap.appendChild(btn);
+
+    const sync = () => {
+      const opt = sel.selectedOptions && sel.selectedOptions[0];
+      const text = opt ? opt.textContent : '';
+      if (label.textContent !== text) label.textContent = text;
+      const hidden = sel.classList.contains('hidden');
+      if (wrap.classList.contains('hidden') !== hidden) wrap.classList.toggle('hidden', hidden);
+      if (btn.disabled !== sel.disabled) btn.disabled = sel.disabled;
+    };
+    selectSyncers.push(sync);
+    sync();
+    sel.addEventListener('change', sync);
+    new MutationObserver(sync).observe(sel, {
+      attributes: true,
+      attributeFilter: ['class', 'disabled', 'style'],
+      childList: true,
+      subtree: true,
+    });
+
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      sync();
+      const rect = btn.getBoundingClientRect();
+      const items = [...sel.options].map((o) => ({
+        label: o.textContent,
+        current: o.selected,
+        disabled: o.disabled,
+        action: () => {
+          if (o.disabled) return;
+          sel.value = o.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          sync();
+        },
+      }));
+      showMenu(rect.left, rect.bottom + 4, items);
+    });
+  });
+}
+
 function toLrcText(lines) {
   return lines
     .map((l) => {
@@ -3543,6 +3616,8 @@ async function boot() {
     }
   });
   if (window.hydrateIcons) window.hydrateIcons();
+  enhanceSelects();
+  setInterval(() => syncSelects(), 600);
   applyMode();
   applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
   applyAccent(localStorage.getItem('xj.accent') || 'blue', false);
