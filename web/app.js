@@ -1289,6 +1289,127 @@ function notifyPlayerState() {
   });
 }
 
+/* ---------------- 听歌统计 ---------------- */
+
+let lastListenTick = 0;
+let listenTrackId = '';
+
+/** 把最近几秒的实际播放时长记到统计里（暂停/切歌时用 force 再补一次） */
+function flushListenTick(force = false) {
+  if (WINDOW_MODE !== 'library') return;
+  const now = performance.now();
+  const last = lastListenTick;
+  if (force) lastListenTick = 0;
+  else lastListenTick = now;
+  if (!last) return;
+  const dt = Math.min(15, (now - last) / 1000);
+  if (dt <= 0) return;
+  const t = state.tracks.find((x) => x.id === listenTrackId) || currentTrack();
+  if (!t) return;
+  if (!force && libAudio.paused) return;
+  api('/api/stats/listen', { method: 'POST', body: { trackId: t.id, seconds: Math.round(dt * 10) / 10 } }).catch(() => {});
+}
+
+function fmtHumanDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return `${s} 秒`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h >= 1) return m ? `${h} 小时 ${m} 分` : `${h} 小时`;
+  return `${m} 分钟`;
+}
+
+async function openStatsDialog() {
+  let s;
+  try {
+    s = await api('/api/stats?days=30');
+  } catch (e) {
+    toast(e.message, true);
+    return;
+  }
+  const host = $('#dialog-host');
+  host.innerHTML = '';
+  host.classList.remove('hidden');
+
+  const card = el('div', 'dialog dialog-wide stats-dialog');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  const cardData = [
+    { num: fmtHumanDuration(s.totalSeconds), label: '累计听歌时长' },
+    { num: `${s.totalPlays} 次`, label: '累计播放' },
+    { num: `${s.distinctTracks} 首`, label: '听过的歌曲' },
+    { num: `${s.distinctArtists} 位`, label: '听过的歌手' },
+    { num: fmtHumanDuration(s.todaySeconds), label: '今日已听' },
+    { num: fmtHumanDuration(s.weekSeconds), label: '最近 7 天' },
+  ];
+  const cardsHtml = cardData
+    .map((c) => `<div class="stat-card"><div class="stat-num">${escapeHtml(c.num)}</div><div class="stat-label">${escapeHtml(c.label)}</div></div>`)
+    .join('');
+
+  const maxDay = Math.max(1, ...s.days.map((d) => d.seconds));
+  const barsHtml = s.days
+    .map((d, i, arr) => {
+      const pct = d.seconds > 0 ? Math.max(4, Math.round((d.seconds / maxDay) * 100)) : 0;
+      const fullLabel = d.date.slice(5);
+      const label = i === 0 || i === arr.length - 1 || i % 7 === 0 ? fullLabel : '';
+      const tip = `${fullLabel} · ${fmtHumanDuration(d.seconds)} · ${d.plays} 次播放`;
+      return `<div class="stat-bar-col" title="${escapeHtml(tip)}"><div class="stat-bar-track"><div class="stat-bar-fill" style="height:${pct}%"></div></div><div class="stat-bar-date">${label}</div></div>`;
+    })
+    .join('');
+
+  const artistRows = s.topArtists.length
+    ? s.topArtists
+        .map(
+          (a, i) =>
+            `<div class="stat-row"><span class="stat-rank">${i + 1}</span><span class="stat-name">${escapeHtml(a.name)}</span><span class="stat-meta">${escapeHtml(fmtHumanDuration(a.seconds))} · ${a.plays} 次</span></div>`,
+        )
+        .join('')
+    : '<div class="lyr-empty">暂无数据</div>';
+
+  const trackRows = s.topTracks.length
+    ? s.topTracks
+        .map(
+          (t, i) =>
+            `<div class="stat-row"><span class="stat-rank">${i + 1}</span><span class="stat-name">${escapeHtml(t.title)}${t.artist ? `<span class="stat-artist"> — ${escapeHtml(t.artist)}</span>` : ''}</span><span class="stat-meta">${escapeHtml(fmtHumanDuration(t.seconds))} · ${t.plays} 次</span></div>`,
+        )
+        .join('')
+    : '<div class="lyr-empty">暂无数据</div>';
+
+  const empty = s.totalSeconds === 0 && s.totalPlays === 0;
+  card.innerHTML = `
+    <div class="dialog-head">
+      <span class="dialog-ico">${window.iconHtml('chart')}</span>
+      <div>
+        <div class="dialog-title">听歌统计</div>
+        <div class="dialog-desc">根据本机的实际播放记录统计，数据只保存在本地。</div>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="stat-cards">${cardsHtml}</div>
+      <div class="stat-section">
+        <div class="stat-section-title">近 30 天</div>
+        <div class="stat-bars">${barsHtml}</div>
+      </div>
+      <div class="stat-cols">
+        <div class="stat-section"><div class="stat-section-title">最常听的歌手</div>${artistRows}</div>
+        <div class="stat-section"><div class="stat-section-title">最常听的歌曲</div>${trackRows}</div>
+      </div>
+      ${empty ? '<div class="stat-empty">还没有听歌记录，播放一首歌后这里就会出现统计。</div>' : ''}
+    </div>
+    <div class="dialog-foot"><button class="primary" data-act="close">关闭</button></div>`;
+  host.appendChild(card);
+  card.querySelector('[data-act="close"]').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.innerHTML = '';
+  });
+  host.addEventListener('mousedown', (ev) => {
+    if (ev.target === host) {
+      host.classList.add('hidden');
+      host.innerHTML = '';
+    }
+  });
+}
+
 function playTrack(track, opts = {}) {
   if (!track) return;
   if (!opts.keepQueue) {
@@ -2984,16 +3105,20 @@ function bindLibAudio() {
   });
   libAudio.addEventListener('play', () => {
     setIcon('#pb-play', 'pause');
+    listenTrackId = state.activeId;
+    lastListenTick = performance.now();
     notifyPlayerState();
     pushTaskbarLyric();
   });
   libAudio.addEventListener('pause', () => {
     setIcon('#pb-play', 'play');
+    flushListenTick(true);
     notifyPlayerState();
     pushTaskbarLyric();
   });
   libAudio.addEventListener('ended', () => {
     setIcon('#pb-play', 'play');
+    flushListenTick(true);
     notifyPlayerState();
   });
   libAudio.addEventListener('error', () => {
@@ -3029,6 +3154,7 @@ function bindEvents() {
   });
 
   $('#btn-new-playlist').addEventListener('click', () => createPlaylistPrompt().catch((e) => toast(e.message, true)));
+  $('#btn-stats').addEventListener('click', () => openStatsDialog().catch((e) => toast(e.message, true)));
   $('#pl-play').addEventListener('click', () => {
     const list = visibleTracks();
     if (!list.length) {
@@ -3422,6 +3548,13 @@ async function boot() {
   applyAccent(localStorage.getItem('xj.accent') || 'blue', false);
   applyBg(localStorage.getItem('xj.bg') || 'none');
   applyGlass(localStorage.getItem('xj.glass') ?? 60);
+  // 听歌时长：每 5 秒把实际播放的秒数记到统计里
+  if (WINDOW_MODE === 'library') {
+    setInterval(() => {
+      if (libAudio.src && !libAudio.paused) flushListenTick(false);
+      else lastListenTick = 0;
+    }, 5000);
+  }
   // 本地没有记录时，以配置文件里的主题色为准（老版本用户从 config 读）
   api('/api/config')
     .then(({ config }) => {

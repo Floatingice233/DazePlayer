@@ -12,6 +12,7 @@ import { PROVIDERS, detectProvider, resolveUrl, canonicalUrl } from './lib/provi
 import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics } from './lib/lyrics.mjs';
 import { createJob, getJob, finishJob } from './lib/jobs.mjs';
 import { transcribeTrack, asrStatus } from './lib/asr.mjs';
+import * as stats from './lib/stats.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
 
 const MIME = {
@@ -566,6 +567,7 @@ async function route(req, res) {
     if (sub1 === 'touch' && method === 'POST') {
       const track = store.touch(id);
       if (!track) throw new Error('找不到这首歌');
+      stats.addPlay(track);
       json(res, 200, { ok: true, track });
       return;
     }
@@ -719,6 +721,20 @@ async function route(req, res) {
   if (p === '/api/export' && method === 'POST') {
     const body = await readJson(req);
     json(res, 200, await handleExport(body));
+    return;
+  }
+
+  if (p === '/api/stats' && method === 'GET') {
+    const days = Number(url.searchParams.get('days')) || 30;
+    json(res, 200, { ok: true, ...stats.summary({ days }) });
+    return;
+  }
+
+  if (p === '/api/stats/listen' && method === 'POST') {
+    const body = await readJson(req);
+    const track = body.trackId ? store.find(String(body.trackId)) : null;
+    if (track) stats.addListen(track, Number(body.seconds) || 0);
+    json(res, 200, { ok: true });
     return;
   }
 
