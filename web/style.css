@@ -1393,3 +1393,8 @@ body[data-bg="photo"] .editor-window .source-bar {
 .editor-dialog-title { font-size: 13px; color: var(--txt-dim); }
 .editor-dialog .editor { background: transparent; border: none; box-shadow: none; padding: 0; }
 body[data-bg="photo"] .editor-dialog .editor { background: transparent; backdrop-filter: none; }
+
+/* 设置：打开配置文件移到左侧菜单栏底部 */
+.settings-top { justify-content: flex-end; }
+.settings-side-foot { margin-top: auto; padding: 0 4px; }
+.settings-side-foot #btn-open-config { width: 100%; justify-content: center; }
