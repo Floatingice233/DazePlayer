@@ -1534,3 +1534,10 @@ html[data-theme="light"] .tb-name { color: #141826; }
 .tb-name .wm { height: 26px; width: auto; display: none; }
 html[data-theme="dark"] .tb-name .wm-white { display: block; }
 html[data-theme="light"] .tb-name .wm-dark { display: block; }
+
+/* 品牌左侧只放音符（无底板）；字标再放大一点 */
+.tb-logo { width: auto !important; height: 30px !important; border-radius: 0 !important; object-fit: contain; }
+.tb-name { height: 30px !important; }
+.tb-name .wm { height: 30px !important; width: auto; display: none; }
+html[data-theme="dark"] .tb-name .wm-white { display: block; }
+html[data-theme="light"] .tb-name .wm-dark { display: block; }
