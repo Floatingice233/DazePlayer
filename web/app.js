@@ -2624,6 +2624,7 @@ let sourceMode = 'url';
 
 function setSourceMode(mode) {
   sourceMode = mode;
+  document.body.dataset.sourceMode = mode;
   document.querySelectorAll('.source-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   document.querySelectorAll('.source-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== mode));
   const emptyTitle = document.querySelector('.editor-empty-title');

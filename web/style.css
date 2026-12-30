@@ -1330,3 +1330,22 @@ textarea#pl-desc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3p
   color: var(--accent); font-size: inherit; text-decoration: underline; cursor: pointer;
 }
 .link-btn:hover { background: none; color: var(--accent-strong); }
+
+/* 编辑窗口：顶部去掉白色卡片底，标签与面板拉开距离 */
+.editor-window .source-bar {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  gap: 14px;
+}
+.editor-window .source-panel { width: 100%; }
+
+/* 传入文件：拖放区放大铺满，隐藏下面重复的提示 */
+body[data-source-mode="file"] .editor-window .source-bar {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+}
+body[data-source-mode="file"] .source-panel[data-panel="file"] { flex: 1; min-height: 0; display: flex; }
+body[data-source-mode="file"] .drop-zone { flex: 1; min-height: 220px; padding: 48px 16px; }
+body[data-source-mode="file"] .editor-empty { display: none; }
