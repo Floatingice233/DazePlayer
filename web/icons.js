@@ -45,6 +45,8 @@
     queue: S('<path d="M4 6.5h11M4 12h11M4 17.5h7"/><path d="M16 13.2v6.6l5-3.3z" fill="currentColor" stroke="none"/>'),
     back: S('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
     chevronDown: S('<path d="M6.5 9.5L12 15l5.5-5.5"/>'),
+    link: S('<path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.1-2.1a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.1 2.1a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'),
+    upload: S('<path d="M12 16V5"/><path d="M7.5 9.5L12 5l4.5 4.5"/><path d="M4.5 18.5h15"/>'),
 
     // 窗口控制（10×10 视觉重量，配 24 的框）
     winMin: S('<path d="M6 12.5h12"/>'),

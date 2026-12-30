@@ -2618,6 +2618,39 @@ async function uploadLocalFile(file) {
   }
 }
 
+/* ---------------- 新增歌曲：三态切换（链接 / 文件 / 搜索） ---------------- */
+
+let sourceMode = 'url';
+
+function setSourceMode(mode) {
+  sourceMode = mode;
+  document.querySelectorAll('.source-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('.source-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== mode));
+  const emptyTitle = document.querySelector('.editor-empty-title');
+  if (emptyTitle) {
+    emptyTitle.textContent =
+      { url: '粘贴一个链接开始', file: '把音视频文件拖进来，或点击选择', search: '搜索歌曲或视频' }[mode] || '';
+  }
+  if (mode === 'url') setTimeout(() => $('#url-input')?.focus(), 30);
+  if (mode === 'search') setTimeout(() => $('#search-input')?.focus(), 30);
+}
+
+/** 拖进来的文件：Electron 下有真实路径就直接读取，否则走上传 */
+async function openDroppedFile(file) {
+  if (!file) return;
+  let p = '';
+  try {
+    p = window.daze?.dialog?.pathForFile?.(file) || '';
+  } catch {
+    p = '';
+  }
+  if (p) {
+    await importLocalPath(p);
+    return;
+  }
+  await uploadLocalFile(file);
+}
+
 /** 直接按绝对路径打开本地文件（桌面版选文件走这里，不复制副本） */
 async function importLocalPath(filePath) {
   setEditorBusy('正在读取本地文件…');
@@ -2923,6 +2956,42 @@ function bindEvents() {
     $('#file-input').click();
   });
   $('#cover-box').addEventListener('click', openCoverDialog);
+
+  // 新增歌曲：三态切换与拖拽
+  document.querySelectorAll('.source-tab').forEach((b) => {
+    b.addEventListener('click', () => setSourceMode(b.dataset.mode));
+  });
+  const dropZone = $('#drop-zone');
+  const editorWindow = $('#editor-window');
+  const hasFiles = (ev) => [...(ev.dataTransfer?.types || [])].includes('Files');
+  if (editorWindow && dropZone) {
+    dropZone.addEventListener('click', (ev) => {
+      if (ev.target.closest('#btn-upload')) return;
+      $('#btn-upload')?.click();
+    });
+    ['dragenter', 'dragover'].forEach((type) => {
+      editorWindow.addEventListener(type, (ev) => {
+        if (!hasFiles(ev)) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+        dropZone.classList.add('drag-over');
+        if (sourceMode !== 'file') setSourceMode('file');
+        $('#editor-window .source-tab[data-mode="file"]')?.classList.add('active');
+      });
+    });
+    editorWindow.addEventListener('dragleave', (ev) => {
+      if (ev.target === editorWindow) dropZone.classList.remove('drag-over');
+    });
+    editorWindow.addEventListener('drop', async (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = ev.dataTransfer?.files?.[0];
+      if (file) await openDroppedFile(file);
+      setSourceMode('file');
+      document.querySelectorAll('.source-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'file'));
+    });
+  }
   $('#file-input').addEventListener('change', (e) => {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -3053,7 +3122,10 @@ async function boot() {
     }
     const trackId = PAGE_PARAMS.get('track');
     if (trackId) await loadTrackIntoEditor(trackId);
-    else setTimeout(() => $('#url-input')?.focus(), 120);
+    else {
+      setSourceMode('url');
+      setTimeout(() => $('#url-input')?.focus(), 120);
+    }
   } else {
     showView('list');
     renderSkeleton();

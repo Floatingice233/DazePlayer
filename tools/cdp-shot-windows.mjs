@@ -110,6 +110,15 @@ async function main() {
   fs.writeFileSync(`${PREFIX}-editor.png`, Buffer.from(shot.data, 'base64'));
   console.log('📸', `${PREFIX}-editor.png`);
 
+  // 三态切换：传入文件 / 查找
+  for (const [mode, suffix] of [['file', 'editor-file'], ['search', 'editor-search']]) {
+    await send('Runtime.evaluate', { expression: `document.querySelector('.source-tab[data-mode="${mode}"]').click()` });
+    await sleep(500);
+    shot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(`${PREFIX}-${suffix}.png`, Buffer.from(shot.data, 'base64'));
+    console.log('📸', `${PREFIX}-${suffix}.png`);
+  }
+
   // 载入一首歌的编辑窗口（能看到音质下拉框）
   const lib = await (await fetch(`${APP}/api/library`)).json();
   const firstId = lib.tracks?.[0]?.id;

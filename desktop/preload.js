@@ -1,6 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('daze', {
   desktop: true,
@@ -27,6 +27,13 @@ contextBridge.exposeInMainWorld('daze', {
   },
   dialog: {
     pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
+    pathForFile: (file) => {
+      try {
+        return webUtils.getPathForFile(file) || '';
+      } catch {
+        return '';
+      }
+    },
   },
   backdrop: {
     pick: () => ipcRenderer.invoke('backdrop:pick'),

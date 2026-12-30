@@ -62,14 +62,29 @@
   <main class="main">
     <div id="editor-window" class="editor-window hidden">
       <section class="source-bar">
-        <div class="source-input">
-          <input id="url-input" spellcheck="false"
-            placeholder="粘贴 B站 / 网易云 / QQ音乐 / 酷狗 链接，或本地文件完整路径" />
-          <button id="btn-resolve" class="primary">解析</button>
+        <div class="source-tabs" role="tablist" aria-label="添加方式">
+          <button class="source-tab active" data-mode="url" role="tab"><span data-icon="link"></span>输入链接</button>
+          <button class="source-tab" data-mode="file" role="tab"><span data-icon="folder"></span>传入文件</button>
+          <button class="source-tab" data-mode="search" role="tab"><span data-icon="search"></span>查找</button>
         </div>
-        <div class="source-tools">
-          <button id="btn-upload" class="ghost"><span data-icon="folder"></span>选择本地文件</button>
-          <span class="sep"></span>
+
+        <div class="source-panel" data-panel="url">
+          <div class="source-input">
+            <input id="url-input" spellcheck="false"
+              placeholder="粘贴 B站 / 网易云 / QQ音乐 / 酷狗 链接，或本地文件完整路径" />
+            <button id="btn-resolve" class="primary">解析</button>
+          </div>
+        </div>
+
+        <div class="source-panel hidden" data-panel="file">
+          <div class="drop-zone" id="drop-zone">
+            <span class="drop-ico" data-icon="upload"></span>
+            <div class="drop-title">把音频或视频文件拖到这里</div>
+            <div class="drop-hint">或 <button id="btn-upload" class="link-btn" type="button">选择本地文件</button></div>
+          </div>
+        </div>
+
+        <div class="source-panel hidden" data-panel="search">
           <div class="search-inline">
             <select id="search-provider" aria-label="搜索来源">
               <option value="bilibili">B站</option>
@@ -78,7 +93,7 @@
               <option value="kugou">酷狗</option>
             </select>
             <input id="search-input" placeholder="搜索歌曲或视频" aria-label="搜索关键词" />
-            <button id="btn-search" class="ghost" title="搜索"><span data-icon="search"></span></button>
+            <button id="btn-search" class="primary" title="搜索"><span data-icon="search"></span>搜索</button>
           </div>
         </div>
         <div id="search-results" class="search-results hidden"></div>
@@ -86,7 +101,7 @@
 
       <div id="editor-empty" class="editor-empty">
         <div class="editor-empty-ico" data-icon="scissors"></div>
-        <div class="editor-empty-title">粘贴链接，或选择本地文件</div>
+        <div class="editor-empty-title">粘贴一个链接开始</div>
       </div>
 
       <section id="editor" class="editor hidden" aria-label="片段编辑器">
