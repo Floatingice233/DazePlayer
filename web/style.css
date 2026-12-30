@@ -1398,3 +1398,8 @@ body[data-bg="photo"] .editor-dialog .editor { background: transparent; backdrop
 .settings-top { justify-content: flex-end; }
 .settings-side-foot { margin-top: auto; padding: 0 4px; }
 .settings-side-foot #btn-open-config { width: 100%; justify-content: center; }
+
+/* 曲库列表：单击选中态；队列拖拽排序时的样式 */
+.tr.selected { background: var(--accent-soft); }
+.tr.selected.playing { background: var(--row-active); }
+.q-row.dragging { opacity: .45; }

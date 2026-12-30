@@ -63,7 +63,7 @@ async function main() {
   console.log('📸', `${PREFIX}-library.png`);
 
   // 播放一首：截一下顶边进度条 + 音量滑杆
-  await send('Runtime.evaluate', { expression: `document.querySelector('#track-table .tr')?.click()` });
+  await send('Runtime.evaluate', { expression: `document.querySelector('#track-table .tr')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))` });
   await sleep(2600);
   shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(`${PREFIX}-library-playing.png`, Buffer.from(shot.data, 'base64'));

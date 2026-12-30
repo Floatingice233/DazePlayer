@@ -20,8 +20,10 @@ const state = {
   sort: 'added',
   filter: '',
   activeId: null,
+  selectedId: null,
   queue: [],
   queueIndex: -1,
+  dragQueueId: null,
   queueTitle: '全部歌曲',
   queueFilter: '',
   mode: localStorage.getItem('xj.mode') || 'loop-all',
@@ -395,6 +397,7 @@ async function loadLibrary() {
   state.config = { ...state.config, ...(data.config || {}) };
   const ids = new Set(state.tracks.map((t) => t.id));
   state.queue = state.queue.filter((id) => ids.has(id));
+  if (state.selectedId && !ids.has(state.selectedId)) state.selectedId = null;
   renderSidebar();
   renderList();
   renderQueue();
@@ -542,7 +545,7 @@ function renderList() {
     const empty = el('div', 'lyr-empty');
     empty.innerHTML = state.tracks.length
       ? '这个歌单还没有歌曲。<br>右键曲目，选「加入歌单…」。'
-      : '还没有歌曲。<br>点左上角「新增歌曲」开始。';
+      : '还没有歌曲。<br>点左下角「新增歌曲」开始。';
     table.appendChild(empty);
     return;
   }
@@ -599,13 +602,21 @@ function renderList() {
     acts.appendChild(mk('trash', '从曲库删除', () => removeTrack(t)));
     row.appendChild(acts);
 
-    row.addEventListener('click', () => playTrack(t));
-    row.addEventListener('dblclick', () => editTrack(t.id));
+    if (state.selectedId === t.id) row.classList.add('selected');
+    // 单击只选中，不切歌；双击把歌加入播放队列（队列为空时直接开始播放）
+    row.addEventListener('click', () => {
+      state.selectedId = t.id;
+      // 只切样式、不重建 DOM，否则双击的第二下会落在新节点上导致 dblclick 不触发
+      document.querySelectorAll('#track-table .tr').forEach((r) => r.classList.toggle('selected', r === row));
+    });
+    row.addEventListener('dblclick', () => addToQueue(t));
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       const pl = currentPlaylist();
       const items = [
-        { label: '播放', action: () => playTrack(t) },
+        { label: '立即播放', action: () => playTrack(t) },
+        { label: '加入播放队列', action: () => addToQueue(t) },
+        { label: '下一首播放', action: () => addToQueue(t, { next: true }) },
         { label: '音质', action: () => openQualityMenu(t, ev.clientX, ev.clientY) },
         { label: t.favorite ? '取消喜欢' : '喜欢', action: () => toggleFavorite(t.id) },
         { label: '加入歌单…', action: () => addToPlaylistMenu(t, ev.clientX, ev.clientY) },
@@ -616,9 +627,9 @@ function renderList() {
         { label: '从曲库删除', action: () => removeTrack(t) },
       ];
       if (pl) {
-        items.splice(1, 0, { label: '从歌单移除', action: () => removeFromPlaylist(pl.id, t.id) });
-        items.splice(2, 0, { label: '上移', action: () => moveInPlaylist(pl.id, t.id, -1) });
-        items.splice(3, 0, { label: '下移', action: () => moveInPlaylist(pl.id, t.id, 1) });
+        items.splice(3, 0, { label: '从歌单移除', action: () => removeFromPlaylist(pl.id, t.id) });
+        items.splice(4, 0, { label: '上移', action: () => moveInPlaylist(pl.id, t.id, -1) });
+        items.splice(5, 0, { label: '下移', action: () => moveInPlaylist(pl.id, t.id, 1) });
       }
       showMenu(ev.clientX, ev.clientY, items);
     });
@@ -1000,13 +1011,13 @@ function renderQueue() {
   const countEl = $('#queue-count');
   if (countEl) countEl.textContent = `${all.length} 首`;
   const srcEl = $('#queue-source');
-  if (srcEl) srcEl.textContent = `来源：${state.queueTitle || currentListTitle()}`;
+  if (srcEl) srcEl.textContent = `来源：${state.queueTitle || currentListTitle()} · 拖动可调整顺序`;
   list.innerHTML = '';
   if (!shown.length) {
     const empty = el('div', 'q-empty');
     empty.innerHTML = all.length
       ? '没有匹配的歌曲'
-      : '队列是空的。<br>在曲库里点一首歌，就会加入播放队列。';
+      : '队列是空的。<br>在曲库里双击一首歌，或右键「加入播放队列」。';
     list.appendChild(empty);
     return;
   }
@@ -1036,15 +1047,83 @@ function renderQueue() {
     });
     row.append(idx, cover, text, dur, rm);
     row.addEventListener('click', () => playTrack(t, { keepQueue: true }));
+    // 队列内拖拽排序
+    row.draggable = true;
+    row.addEventListener('dragstart', (ev) => {
+      state.dragQueueId = t.id;
+      try {
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', t.id);
+      } catch {
+        /* ignore */
+      }
+      row.classList.add('dragging');
+    });
+    row.addEventListener('dragend', () => {
+      state.dragQueueId = null;
+      row.classList.remove('dragging');
+    });
+    row.addEventListener('dragover', (ev) => {
+      if (!state.dragQueueId || state.dragQueueId === t.id) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+    });
+    row.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      const fromId = state.dragQueueId || ev.dataTransfer?.getData('text/plain');
+      const from = state.queue.indexOf(fromId);
+      const to = state.queue.indexOf(t.id);
+      state.dragQueueId = null;
+      if (from < 0 || to < 0 || from === to) return;
+      const ids = [...state.queue];
+      const [moved] = ids.splice(from, 1);
+      ids.splice(to, 0, moved);
+      state.queue = ids;
+      renderQueue();
+      toast('已调整播放顺序');
+    });
     list.appendChild(row);
   });
+}
+
+/** 把一首歌加入播放队列；next=true 时插到当前曲目后面 */
+function addToQueue(track, opts = {}) {
+  if (!track) return;
+  if (opts.next) {
+    state.queue = state.queue.filter((id) => id !== track.id);
+    const cur = state.activeId ? state.queue.indexOf(state.activeId) : -1;
+    state.queue.splice(cur >= 0 ? cur + 1 : state.queue.length, 0, track.id);
+    renderQueue();
+    toast(`下一首播放：${track.title || '未命名'}`);
+    return;
+  }
+  if (state.queue.includes(track.id)) {
+    toast('已在播放队列中');
+    return;
+  }
+  const wasEmpty = state.queue.length === 0;
+  state.queue.push(track.id);
+  if (wasEmpty) state.queueTitle = '播放队列';
+  renderQueue();
+  if (!state.activeId || !libAudio.src) {
+    playTrack(track, { keepQueue: true });
+  } else {
+    toast(`已加入播放队列：${track.title || '未命名'}`);
+  }
 }
 
 function removeFromQueue(id) {
   const i = state.queue.indexOf(id);
   if (i < 0) return;
   state.queue.splice(i, 1);
-  if (state.activeId === id) stopPlayback();
+  if (state.activeId === id) {
+    const nextId = state.queue[i] || state.queue[i - 1] || '';
+    const nextTrack = nextId ? state.tracks.find((t) => t.id === nextId) : null;
+    renderQueue();
+    if (nextTrack) playTrack(nextTrack, { keepQueue: true });
+    else stopPlayback();
+    return;
+  }
   renderQueue();
 }
 

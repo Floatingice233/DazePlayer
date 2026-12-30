@@ -171,8 +171,14 @@ async function main() {
   const favAfter = await evalJs(`document.querySelector('#count-fav').textContent`);
   check('收藏切换', Number(favAfter) !== Number(favBefore), `${favBefore} → ${favAfter}`);
 
-  // 播放
+  // 单击只选中，不切换播放
   await evalJs(`document.querySelector('#track-table .tr').click()`);
+  await sleep(500);
+  const single = await evalJs(`({ paused: libAudio.paused, selected: document.querySelector('#track-table .tr').classList.contains('selected'), active: state.activeId })`);
+  check('单击只选中不切歌', single.paused === true && single.selected === true && single.active === null);
+
+  // 双击加入播放队列，队列为空时开始播放
+  await evalJs(`document.querySelector('#track-table .tr').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
   await sleep(2600);
   const play = await evalJs(`({ paused: libAudio.paused, t: libAudio.currentTime, title: document.querySelector('#pb-title').textContent, err: libAudio.error ? libAudio.error.code : 0 })`);
   check('曲库播放', !play.paused && play.t > 0 && !play.err, `${play.title} @${play.t.toFixed(1)}s`);
