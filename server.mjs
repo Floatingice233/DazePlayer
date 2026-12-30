@@ -682,7 +682,7 @@ async function route(req, res) {
     }
     if (method === 'POST') {
       const body = await readJson(req);
-      const pl = store.createPlaylist(body.name);
+      const pl = store.createPlaylist(body.name, { description: body.description, cover: body.cover });
       json(res, 200, { ok: true, playlist: pl });
       return;
     }

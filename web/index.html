@@ -37,10 +37,6 @@
   </header>
 
   <aside class="sidebar">
-    <div class="side-actions">
-      <button id="btn-new" class="primary block"><span data-icon="plus"></span>新增歌曲</button>
-    </div>
-
     <nav class="nav" aria-label="曲库视图">
       <div class="nav-item active" data-view="all" role="button" tabindex="0">
         <span class="ni-ico" data-icon="music"></span><span class="ni-txt">全部歌曲</span><span class="count" id="count-all">0</span>
@@ -58,6 +54,9 @@
       <button id="btn-new-playlist" class="mini" title="新建歌单"><span data-icon="plus"></span></button>
     </div>
     <div id="playlists" class="playlists"></div>
+    <div class="side-foot">
+      <button id="btn-new" class="primary block"><span data-icon="plus"></span>新增歌曲</button>
+    </div>
   </aside>
 
   <main class="main">
@@ -185,6 +184,19 @@
     </div>
 
     <section id="view-list" class="view list-view" aria-label="曲目列表">
+      <section id="playlist-hero" class="playlist-hero hidden">
+        <div class="pl-hero-cover" id="pl-hero-cover"></div>
+        <div class="pl-hero-info">
+          <div class="pl-hero-name" id="pl-hero-name"></div>
+          <div class="pl-hero-desc" id="pl-hero-desc"></div>
+          <div class="pl-hero-actions">
+            <button id="pl-play" class="primary"><span data-icon="play"></span>播放全部</button>
+            <button id="pl-add-songs" class="ghost"><span data-icon="plus"></span>添加歌曲</button>
+            <button id="pl-edit" class="ghost"><span data-icon="edit"></span>编辑歌单</button>
+            <button id="pl-delete" class="ghost"><span data-icon="trash"></span>删除歌单</button>
+          </div>
+        </div>
+      </section>
       <header class="list-head">
         <h2 id="list-title">全部歌曲</h2>
         <span class="list-count" id="list-count">0 首</span>

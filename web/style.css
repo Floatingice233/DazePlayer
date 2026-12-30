@@ -1247,3 +1247,54 @@ body.now-mode .main { grid-column: 1; padding: 0 40px 16px; }
 .pb-buttons { gap: 16px; }
 .pb-buttons .round { width: 60px; height: 60px; font-size: 42px; }
 .pb-buttons .round.small { width: 50px; height: 50px; font-size: 30px; }
+
+/* ================= 歌单：侧栏封面、详情页、编辑/选歌对话框 ================= */
+.side-foot #btn-new { justify-content: center; }
+.pl-thumb {
+  width: 26px; height: 26px; border-radius: 7px; flex: none; overflow: hidden;
+  background: var(--bg-3); display: inline-flex; align-items: center; justify-content: center;
+  color: var(--txt-mute); font-size: 14px;
+}
+.pl-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.playlist-hero { display: flex; gap: 18px; align-items: flex-start; padding: 4px 2px 8px; }
+.playlist-hero.hidden { display: none; }
+.pl-hero-cover {
+  width: 150px; height: 150px; border-radius: 14px; flex: none; overflow: hidden;
+  background: var(--bg-3); display: flex; align-items: center; justify-content: center;
+  color: var(--txt-mute); font-size: 42px; box-shadow: var(--shadow-sm);
+}
+.pl-hero-cover img { width: 100%; height: 100%; object-fit: cover; }
+.pl-hero-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.pl-hero-name { font-size: 22px; font-weight: 700; }
+.pl-hero-desc { font-size: 12px; color: var(--txt-dim); min-height: 18px; }
+.pl-hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.pl-hero-actions button { padding: 8px 14px; }
+
+.pl-dialog-row { display: flex; gap: 12px; align-items: flex-start; }
+.pl-dialog-cover {
+  width: 76px; height: 76px; border-radius: 10px; overflow: hidden;
+  background: var(--bg-3); display: flex; align-items: center; justify-content: center;
+  color: var(--txt-mute); font-size: 26px; flex: none;
+}
+.pl-dialog-cover img { width: 100%; height: 100%; object-fit: cover; }
+textarea#pl-desc-input {
+  width: 100%; min-height: 70px; resize: vertical; font: inherit;
+  padding: 8px 10px; border-radius: 10px; background: var(--bg-2);
+  border: 1px solid var(--line); color: var(--txt); outline: none;
+}
+textarea#pl-desc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pl-pick-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 380px; margin-top: 4px; }
+.pl-pick-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; }
+.pl-pick-row:hover { background: var(--hover); }
+.pl-pick-cover {
+  width: 32px; height: 32px; border-radius: 7px; overflow: hidden;
+  background: var(--bg-3); display: flex; align-items: center; justify-content: center;
+  color: var(--txt-mute); flex: none;
+}
+.pl-pick-cover img { width: 100%; height: 100%; object-fit: cover; }
+.pl-pick-text { flex: 1; min-width: 0; }
+.pl-pick-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-pick-artist { font-size: 11px; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-pick-btn { padding: 4px 10px; font-size: 12px; }
+.pl-pick-btn.added { opacity: .55; }
