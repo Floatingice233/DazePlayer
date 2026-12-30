@@ -637,7 +637,7 @@ button.block { width: 100%; }
 .nav-item .ni-ico { font-size: 15px; }
 .nav-item .ni-ico svg { opacity: .85; }
 .pl-item .ni-ico { font-size: 13px; opacity: .7; }
-.side-foot button { justify-content: flex-start; }
+.side-foot button { justify-content: center; }
 .side-foot button .ico { display: inline-flex; }
 .cover span[data-icon], .tr-cover span[data-icon], .pb-cover span[data-icon], .now-cover span[data-icon] {
   position: absolute; z-index: 1;
