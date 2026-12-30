@@ -129,6 +129,18 @@ async function main() {
     fs.writeFileSync(`${PREFIX}-editor-track.png`, Buffer.from(shot.data, 'base64'));
     console.log('📸', `${PREFIX}-editor-track.png`);
   }
+
+  // 新增歌曲页在图片背景下的纯色表现（深色 / 浅色各一张）
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.bg','photo')` });
+  for (const [theme, suffix] of [['dark', 'editor-photo-dark'], ['light', 'editor-photo-light']]) {
+    await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','${theme}')` });
+    await send('Page.navigate', { url: `${APP}/?win=editor` });
+    await sleep(1800);
+    shot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(`${PREFIX}-${suffix}.png`, Buffer.from(shot.data, 'base64'));
+    console.log('📸', `${PREFIX}-${suffix}.png`);
+  }
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('xj.theme','auto'); localStorage.setItem('xj.bg','none')` });
 }
 
 try {

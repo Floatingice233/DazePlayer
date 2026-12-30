@@ -1497,6 +1497,7 @@ select.daze-native { display: none !important; }
 .titlebar {
   position: fixed; top: 0; left: 0; right: 0; height: 42px;
   z-index: 80;
+  padding: 6px 6px 0 22px;
   background: transparent !important;
   border-bottom: none !important;
   box-shadow: none !important;
@@ -1542,16 +1543,21 @@ html[data-theme="light"] .tb-name .wm-dark { display: block; }
 html[data-theme="dark"] .tb-name .wm-white { display: block; }
 html[data-theme="light"] .tb-name .wm-dark { display: block; }
 
-/* ================= 新增歌曲页：与设置一致的简约卡片风 ================= */
+/* ================= 新增歌曲页：纯色简约卡片（与设置弹窗一致） ================= */
+body.mode-editor[data-bg="photo"]::before,
+body.mode-editor[data-bg="photo"]::after { display: none !important; }
 body.mode-editor .main { padding: 46px 20px 24px; align-items: center; }
 .editor-window { width: 100%; max-width: 760px; margin: 0 auto; }
-body.mode-editor .editor-window .source-bar {
+body.mode-editor .editor-window .source-bar,
+body[data-bg="photo"] .editor-window .source-bar {
   flex: none !important;
   width: 100%;
-  background: var(--bg-2) !important;
-  border: 1px solid var(--line) !important;
+  background: var(--elev) !important;
+  border: 1px solid var(--line-strong) !important;
   border-radius: 16px;
-  box-shadow: var(--shadow-sm) !important;
+  box-shadow: var(--shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   padding: 22px 24px 20px;
   gap: 16px;
 }
