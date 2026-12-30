@@ -71,8 +71,8 @@
         <div class="source-panel" data-panel="url">
           <div class="source-input">
             <input id="url-input" spellcheck="false"
-              placeholder="粘贴 B站 / 网易云 / QQ音乐 / 酷狗 链接，或本地文件完整路径" />
-            <button id="btn-resolve" class="primary">解析</button>
+              placeholder="粘贴任意音乐链接或本地文件路径，输入关键词则自动搜索" />
+            <button id="btn-resolve" class="primary">智能解析</button>
           </div>
         </div>
 
@@ -234,7 +234,19 @@
           <option value="album">按专辑</option>
           <option value="length">按时长</option>
         </select>
+        <button id="btn-batch" class="ghost small">批量</button>
       </header>
+      <div id="batch-bar" class="batch-bar hidden">
+        <span id="batch-count">已选 0 首</span>
+        <button id="batch-all" class="ghost small">全选</button>
+        <button id="batch-add-pl" class="ghost small">加入歌单</button>
+        <button id="batch-new-pl" class="ghost small">新建歌单</button>
+        <button id="batch-queue" class="ghost small">加入播放队列</button>
+        <button id="batch-export" class="ghost small">导出到本地</button>
+        <button id="batch-delete" class="ghost small">删除</button>
+        <span style="flex:1"></span>
+        <button id="batch-done" class="primary small">完成</button>
+      </div>
       <div class="track-table" id="track-table"></div>
     </section>
 

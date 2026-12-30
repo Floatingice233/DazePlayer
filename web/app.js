@@ -21,6 +21,8 @@ const state = {
   filter: '',
   activeId: null,
   selectedId: null,
+  batch: false,
+  checked: new Set(),
   queue: [],
   queueIndex: -1,
   dragQueueId: null,
@@ -397,6 +399,7 @@ async function loadLibrary() {
   state.config = { ...state.config, ...(data.config || {}) };
   const ids = new Set(state.tracks.map((t) => t.id));
   state.queue = state.queue.filter((id) => ids.has(id));
+  for (const id of [...state.checked]) if (!ids.has(id)) state.checked.delete(id);
   if (state.selectedId && !ids.has(state.selectedId)) state.selectedId = null;
   renderSidebar();
   renderList();
@@ -449,6 +452,7 @@ function renderSidebar() {
     item.appendChild(del);
     item.addEventListener('click', () => {
       state.view = `playlist:${pl.id}`;
+      state.checked.clear();
       renderSidebar();
       renderList();
     });
@@ -556,7 +560,12 @@ function renderList() {
     row.dataset.id = t.id;
 
     const idx = el('div', 'tr-idx');
-    if (t.id === state.activeId) idx.innerHTML = window.iconHtml('play');
+    if (state.batch) {
+      const box = el('span', `tr-check${state.checked.has(t.id) ? ' checked' : ''}`);
+      if (state.checked.has(t.id)) box.innerHTML = window.iconHtml('check');
+      idx.appendChild(box);
+      if (state.checked.has(t.id)) row.classList.add('checked');
+    } else if (t.id === state.activeId) idx.innerHTML = window.iconHtml('play');
     else idx.textContent = String(i + 1);
     row.appendChild(idx);
 
@@ -605,11 +614,18 @@ function renderList() {
     if (state.selectedId === t.id) row.classList.add('selected');
     // 单击只选中，不切歌；双击把歌加入播放队列（队列为空时直接开始播放）
     row.addEventListener('click', () => {
+      if (state.batch) {
+        toggleChecked(t.id);
+        return;
+      }
       state.selectedId = t.id;
       // 只切样式、不重建 DOM，否则双击的第二下会落在新节点上导致 dblclick 不触发
       document.querySelectorAll('#track-table .tr').forEach((r) => r.classList.toggle('selected', r === row));
     });
-    row.addEventListener('dblclick', () => addToQueue(t));
+    row.addEventListener('dblclick', () => {
+      if (state.batch) return;
+      addToQueue(t);
+    });
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       const pl = currentPlaylist();
@@ -635,6 +651,7 @@ function renderList() {
     });
     table.appendChild(row);
   });
+  updateBatchBar();
 }
 
 /* ---------------- 歌单详情与编辑 ---------------- */
@@ -684,7 +701,7 @@ async function moveInPlaylist(plId, trackId, dir) {
 }
 
 /** 新建 / 编辑歌单对话框 */
-function openPlaylistDialog(playlist, addTrackId = '') {
+function openPlaylistDialog(playlist, addTrackId = '', addTrackIds = []) {
   const host = $('#dialog-host');
   host.innerHTML = '';
   host.classList.remove('hidden');
@@ -807,8 +824,10 @@ function openPlaylistDialog(playlist, addTrackId = '') {
           });
           saved = p;
         }
-        if (addTrackId) {
-          await api(`/api/playlists/${saved.id}/tracks`, { method: 'POST', body: { trackId: addTrackId } });
+        const idsToAdd = [...(addTrackIds || [])];
+        if (addTrackId) idsToAdd.unshift(addTrackId);
+        for (const id of idsToAdd) {
+          await api(`/api/playlists/${saved.id}/tracks`, { method: 'POST', body: { trackId: id } });
         }
         state.view = `playlist:${saved.id}`;
         close();
@@ -912,6 +931,118 @@ function openAddSongsDialog(playlist) {
   searchInput.addEventListener('input', renderPick);
   card.querySelector('[data-act="done"]').addEventListener('click', close);
   setTimeout(() => searchInput.focus(), 30);
+}
+
+/* ---------------- 批量操作 ---------------- */
+
+function batchTracks() {
+  return state.tracks.filter((t) => state.checked.has(t.id));
+}
+
+function toggleBatchMode(force) {
+  state.batch = force === undefined ? !state.batch : Boolean(force);
+  state.checked.clear();
+  renderList();
+}
+
+function updateBatchBar() {
+  const bar = $('#batch-bar');
+  const btn = $('#btn-batch');
+  if (btn) btn.textContent = state.batch ? '退出批量' : '批量';
+  if (!bar) return;
+  bar.classList.toggle('hidden', !state.batch);
+  const count = $('#batch-count');
+  if (count) count.textContent = `已选 ${state.checked.size} 首`;
+  const visible = visibleTracks();
+  const all = visible.length > 0 && visible.every((t) => state.checked.has(t.id));
+  const allBtn = $('#batch-all');
+  if (allBtn) allBtn.textContent = all ? '取消全选' : '全选';
+}
+
+function toggleChecked(id) {
+  if (state.checked.has(id)) state.checked.delete(id);
+  else state.checked.add(id);
+  renderList();
+}
+
+function addManyToQueue(tracks) {
+  if (!tracks.length) return;
+  const wasEmpty = state.queue.length === 0;
+  let added = 0;
+  for (const t of tracks) {
+    if (!state.queue.includes(t.id)) {
+      state.queue.push(t.id);
+      added += 1;
+    }
+  }
+  if (wasEmpty) state.queueTitle = '播放队列';
+  renderQueue();
+  if (wasEmpty && (!state.activeId || !libAudio.src)) {
+    const first = state.tracks.find((t) => t.id === state.queue[0]);
+    if (first) playTrack(first, { keepQueue: true });
+    return;
+  }
+  toast(added ? `已加入播放队列 ${added} 首` : '所选歌曲已在播放队列中');
+}
+
+async function batchAddToPlaylist(plId) {
+  const tracks = batchTracks();
+  if (!tracks.length) return;
+  for (const t of tracks) {
+    await api(`/api/playlists/${plId}/tracks`, { method: 'POST', body: { trackId: t.id } });
+  }
+  await loadLibrary();
+  notifyLibraryChanged();
+  toast(`已把 ${tracks.length} 首加入歌单`);
+}
+
+function batchNewPlaylist() {
+  const tracks = batchTracks();
+  if (!tracks.length) {
+    toast('请先选择歌曲', true);
+    return;
+  }
+  openPlaylistDialog(null, '', tracks.map((t) => t.id));
+}
+
+async function batchExport(tracks) {
+  if (!tracks.length) return;
+  toast(`开始导出 ${tracks.length} 首…`);
+  let ok = 0;
+  let failed = 0;
+  for (const t of tracks) {
+    try {
+      await api('/api/export', {
+        method: 'POST',
+        body: { trackId: t.id, format: state.config.exportFormat || 'm4a', mode: state.config.exportMode || 'fast' },
+      });
+      ok += 1;
+      toast(`正在导出 ${ok}/${tracks.length}…`);
+    } catch {
+      failed += 1;
+    }
+  }
+  await loadLibrary();
+  toast(`导出完成：${ok} 首${failed ? `，失败 ${failed} 首` : ''}`, failed > 0);
+}
+
+async function batchDelete(tracks) {
+  if (!tracks.length) return;
+  const ok = await confirmDialog({
+    title: `删除 ${tracks.length} 首歌曲`,
+    message: '会同时从歌单和播放队列移除，本地文件不受影响。',
+    confirmText: '删除',
+    danger: true,
+  });
+  if (!ok) return;
+  for (const t of tracks) {
+    await api(`/api/tracks/${t.id}`, { method: 'DELETE' });
+    if (state.activeId === t.id) stopPlayback();
+  }
+  state.checked.clear();
+  await loadLibrary();
+  notifyLibraryChanged();
+  toast(`已删除 ${tracks.length} 首`);
 }
 
 /** 加入歌单的弹出菜单 */
@@ -1463,6 +1594,45 @@ async function openFromUrl(raw) {
     hideEditorBusy();
     toast(e.message, true);
   }
+}
+
+/**
+ * 智能解析：根据输入内容自动判断类型，不用手动切标签
+ *  - http(s) 链接 / BV 号 → 解析链接
+ *  - 本地文件路径 → 直接导入
+ *  - 其他文字 → 当作关键词，切到「查找」并自动搜索
+ */
+async function smartSubmit() {
+  const raw = $('#url-input').value.trim();
+  if (!raw) {
+    toast('粘贴链接、本地文件路径，或输入关键词', true);
+    return;
+  }
+  const cleaned = raw.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  if (/^https?:\/\//i.test(cleaned)) {
+    await openFromUrl(cleaned);
+    return;
+  }
+  const bvid = (cleaned.match(/BV[0-9A-Za-z]{10}/) || [])[0];
+  if (bvid) {
+    await openFromUrl(`https://www.bilibili.com/video/${bvid}`);
+    return;
+  }
+  const looksPath = /^[a-zA-Z]:[\\/]/.test(cleaned) || cleaned.startsWith('\\\\') || cleaned.startsWith('/');
+  if (looksPath) {
+    setEditorBusy('正在读取本地文件…');
+    try {
+      const data = await api('/api/import', { method: 'POST', body: { path: cleaned } });
+      await openResolved(data);
+    } catch (e) {
+      hideEditorBusy();
+      toast(e.message, true);
+    }
+    return;
+  }
+  setSourceMode('search');
+  $('#search-input').value = cleaned;
+  await doSearch();
 }
 
 /* ---------------- 音质 ---------------- */
@@ -2834,9 +3004,9 @@ function bindLibAudio() {
 /* ---------------- 事件绑定 ---------------- */
 
 function bindEvents() {
-  $('#btn-resolve').addEventListener('click', () => openFromUrl($('#url-input').value));
+  $('#btn-resolve').addEventListener('click', () => smartSubmit());
   $('#url-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') openFromUrl($('#url-input').value);
+    if (e.key === 'Enter') smartSubmit();
   });
 
   $('#btn-new').addEventListener('click', () => {
@@ -2851,6 +3021,7 @@ function bindEvents() {
   document.querySelectorAll('.nav-item').forEach((n) => {
     n.addEventListener('click', () => {
       state.view = n.dataset.view;
+      state.checked.clear();
       renderSidebar();
       renderList();
       showView('list');
@@ -2896,6 +3067,55 @@ function bindEvents() {
   $('#list-sort').addEventListener('change', (e) => {
     state.sort = e.target.value;
     renderList();
+  });
+
+  // 批量操作
+  $('#btn-batch').addEventListener('click', () => toggleBatchMode());
+  $('#batch-done').addEventListener('click', () => toggleBatchMode(false));
+  $('#batch-all').addEventListener('click', () => {
+    const visible = visibleTracks();
+    const all = visible.length > 0 && visible.every((t) => state.checked.has(t.id));
+    if (all) visible.forEach((t) => state.checked.delete(t.id));
+    else visible.forEach((t) => state.checked.add(t.id));
+    renderList();
+  });
+  $('#batch-add-pl').addEventListener('click', (e) => {
+    if (!batchTracks().length) {
+      toast('请先选择歌曲', true);
+      return;
+    }
+    const items = state.playlists.map((pl) => ({
+      label: `加入「${pl.name}」`,
+      action: () => batchAddToPlaylist(pl.id).catch((err) => toast(err.message, true)),
+    }));
+    if (!items.length) items.push({ label: '还没有歌单，先新建一个', action: () => batchNewPlaylist() });
+    const r = e.currentTarget.getBoundingClientRect();
+    showMenu(r.left, r.bottom + 4, items);
+  });
+  $('#batch-new-pl').addEventListener('click', () => batchNewPlaylist());
+  $('#batch-queue').addEventListener('click', () => {
+    const tracks = batchTracks();
+    if (!tracks.length) {
+      toast('请先选择歌曲', true);
+      return;
+    }
+    addManyToQueue(tracks);
+  });
+  $('#batch-export').addEventListener('click', () => {
+    const tracks = batchTracks();
+    if (!tracks.length) {
+      toast('请先选择歌曲', true);
+      return;
+    }
+    batchExport(tracks);
+  });
+  $('#batch-delete').addEventListener('click', () => {
+    const tracks = batchTracks();
+    if (!tracks.length) {
+      toast('请先选择歌曲', true);
+      return;
+    }
+    batchDelete(tracks);
   });
 
   // 编辑器
