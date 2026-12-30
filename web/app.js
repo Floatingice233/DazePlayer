@@ -1987,10 +1987,6 @@ function exportTrack(track) {
 }
 
 async function editTrack(id) {
-  if (WINDOW_MODE === 'library') {
-    openEditorWindow(id);
-    return;
-  }
   await loadTrackIntoEditor(id);
 }
 
@@ -2382,7 +2378,11 @@ function closeEditorModal() {
   try {
     edAudio.pause();
   } catch {}
-  if (sourceMode !== 'search') $('#editor-empty')?.classList.remove('hidden');
+  if (WINDOW_MODE === 'library') {
+    showView('list');
+  } else if (sourceMode !== 'search') {
+    $('#editor-empty')?.classList.remove('hidden');
+  }
 }
 
 /* ---------------- 界面背景 ---------------- */
