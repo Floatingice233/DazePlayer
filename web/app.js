@@ -639,7 +639,7 @@ function renderList() {
     });
     row.addEventListener('dblclick', () => {
       if (state.batch) return;
-      addToQueue(t);
+      addAndPlay(t);
     });
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
@@ -1256,6 +1256,15 @@ function addToQueue(track, opts = {}) {
   } else {
     toast(`已加入播放队列：${track.title || '未命名'}`);
   }
+}
+
+/** 双击曲库里的歌：加入播放队列并立即播放 */
+function addAndPlay(track) {
+  if (!track) return;
+  const wasEmpty = state.queue.length === 0;
+  if (!state.queue.includes(track.id)) state.queue.push(track.id);
+  if (wasEmpty) state.queueTitle = '播放队列';
+  playTrack(track, { keepQueue: true });
 }
 
 function removeFromQueue(id) {
