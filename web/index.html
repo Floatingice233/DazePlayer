@@ -66,22 +66,23 @@
 
   <main class="main">
     <div id="editor-window" class="editor-window hidden">
-      <section class="source-bar">
-        <div class="add-head">
-          <div class="add-title">新增歌曲</div>
-          <div class="add-sub">粘贴链接、传入文件，或搜索歌曲</div>
-        </div>
-        <div class="source-tabs" role="tablist" aria-label="添加方式">
+      <aside class="add-side">
+        <div class="add-side-title">新增歌曲</div>
+        <nav class="source-tabs add-nav" role="tablist" aria-label="添加方式">
           <button class="source-tab active" data-mode="url" role="tab"><span data-icon="link"></span>输入链接</button>
           <button class="source-tab" data-mode="file" role="tab"><span data-icon="folder"></span>传入文件</button>
           <button class="source-tab" data-mode="search" role="tab"><span data-icon="search"></span>查找</button>
-        </div>
-
+        </nav>
+      </aside>
+      <section class="source-bar">
         <div class="source-panel" data-panel="url">
-          <div class="source-input">
-            <input id="url-input" spellcheck="false"
-              placeholder="粘贴任意音乐链接或本地文件路径，输入关键词则自动搜索" />
-            <button id="btn-resolve" class="primary">智能解析</button>
+          <div class="field">
+            <label for="url-input">链接或本地路径</label>
+            <div class="source-input">
+              <input id="url-input" spellcheck="false" placeholder="粘贴音乐链接或本地文件路径" />
+              <button id="btn-resolve" class="primary">智能解析</button>
+            </div>
+            <div class="field-hint">粘贴链接或文件路径；输入关键词会自动搜索。</div>
           </div>
         </div>
 
@@ -94,24 +95,27 @@
         </div>
 
         <div class="source-panel hidden" data-panel="search">
-          <div class="search-inline">
-            <select id="search-provider" aria-label="搜索来源">
-              <option value="bilibili">B站</option>
-              <option value="netease">网易云</option>
-              <option value="qq">QQ音乐</option>
-              <option value="kugou">酷狗</option>
-            </select>
-            <input id="search-input" placeholder="搜索歌曲或视频" aria-label="搜索关键词" />
-            <button id="btn-search" class="primary" title="搜索"><span data-icon="search"></span>搜索</button>
+          <div class="search-fields">
+            <div class="field search-source">
+              <label for="search-provider">搜索来源</label>
+              <select id="search-provider" aria-label="搜索来源">
+                <option value="bilibili">B站</option>
+                <option value="netease">网易云</option>
+                <option value="qq">QQ音乐</option>
+                <option value="kugou">酷狗</option>
+              </select>
+            </div>
+            <div class="field search-keyword">
+              <label for="search-input">关键词</label>
+              <div class="search-inline">
+                <input id="search-input" placeholder="搜索歌曲或视频" aria-label="搜索关键词" />
+                <button id="btn-search" class="primary" title="搜索"><span data-icon="search"></span>搜索</button>
+              </div>
+            </div>
           </div>
         </div>
         <div id="search-results" class="search-results hidden"></div>
       </section>
-
-      <div id="editor-empty" class="editor-empty">
-        <div class="editor-empty-ico" data-icon="scissors"></div>
-        <div class="editor-empty-title">粘贴一个链接开始</div>
-      </div>
     </div>
 
       <div id="editor-modal" class="dialog-host hidden">
