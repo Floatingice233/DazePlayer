@@ -1483,3 +1483,8 @@ select.daze-native { display: none !important; }
 .pb-right .daze-select.is-plain { display: inline-flex; }
 .ctx-item.current { color: var(--accent); font-weight: 600; }
 .ctx-item.disabled { opacity: .45; cursor: default; }
+
+/* 下拉菜单：紧凑一点，贴近按钮宽度；音量条固定短一点 */
+.ctx-menu.compact { padding: 4px; min-width: 0; max-width: 280px; }
+.ctx-menu.compact .ctx-item { padding: 6px 10px; font-size: 12px; }
+.pb-right input[type=range] { flex: 0 0 84px; width: 84px; min-width: 0; max-width: 84px; }

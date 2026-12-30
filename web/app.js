@@ -229,9 +229,9 @@ function providerLabel(p) {
 }
 
 /** 简易弹出菜单 */
-function showMenu(x, y, items) {
+function showMenu(x, y, items, opts = {}) {
   document.querySelectorAll('.ctx-menu').forEach((n) => n.remove());
-  const menu = el('div', 'ctx-menu');
+  const menu = el('div', `ctx-menu${opts.compact ? ' compact' : ''}`);
   for (const it of items) {
     if (!it) continue;
     const row = el('div', `ctx-item${it.current ? ' current' : ''}${it.disabled ? ' disabled' : ''}`, it.label);
@@ -243,9 +243,23 @@ function showMenu(x, y, items) {
     menu.appendChild(row);
   }
   document.body.appendChild(menu);
+  if (opts.minWidth) menu.style.minWidth = `${Math.round(opts.minWidth)}px`;
   const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 12)}px`;
-  menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 12)}px`;
+  if (opts.anchor) {
+    // 下拉菜单：优先向左对齐按钮，右边放不下就右对齐；下方放不下就向上弹
+    const a = opts.anchor;
+    let left = a.left;
+    if (left + rect.width > window.innerWidth - 8) left = a.right - rect.width;
+    left = Math.max(8, Math.min(left, window.innerWidth - rect.width - 8));
+    let top = a.bottom + 4;
+    if (top + rect.height > window.innerHeight - 8) top = a.top - rect.height - 4;
+    top = Math.max(8, top);
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+  } else {
+    menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 12)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 12)}px`;
+  }
   setTimeout(() => {
     const off = (ev) => {
       if (!menu.contains(ev.target)) {
@@ -2672,7 +2686,11 @@ function enhanceSelects() {
           sync();
         },
       }));
-      showMenu(rect.left, rect.bottom + 4, items);
+      showMenu(0, 0, items, {
+        compact: true,
+        anchor: rect,
+        minWidth: Math.min(Math.max(rect.width, 96), 240),
+      });
     });
   });
 }
