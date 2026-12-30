@@ -1500,6 +1500,8 @@ async function openResolved(data, opts = {}) {
   $('#export-panel').classList.add('hidden');
   $('#btn-loop').classList.remove('primary');
   $('#editor-empty')?.classList.add('hidden');
+  $('#search-results')?.classList.add('hidden');
+  $('#editor-modal')?.classList.remove('hidden');
   showView('editor');
 
   $('#title-input').value = ed.meta.title || '';
@@ -2372,6 +2374,17 @@ function showView(name) {
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
 }
 
+/** 关闭「编辑片段」弹窗，回到添加音源的界面 */
+function closeEditorModal() {
+  const modal = $('#editor-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  try {
+    edAudio.pause();
+  } catch {}
+  if (sourceMode !== 'search') $('#editor-empty')?.classList.remove('hidden');
+}
+
 /* ---------------- 界面背景 ---------------- */
 
 function applyBg(mode = 'none') {
@@ -2543,6 +2556,7 @@ async function doSearch() {
   const provider = $('#search-provider').value;
   const box = $('#search-results');
   box.classList.remove('hidden');
+  $('#editor-empty')?.classList.add('hidden');
   box.innerHTML = '';
   box.appendChild(el('div', 'sr-item', '正在搜索…'));
   try {
@@ -2627,6 +2641,10 @@ function setSourceMode(mode) {
   document.body.dataset.sourceMode = mode;
   document.querySelectorAll('.source-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   document.querySelectorAll('.source-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== mode));
+  if (mode !== 'search') {
+    $('#search-results')?.classList.add('hidden');
+    if ($('#editor-modal')?.classList.contains('hidden')) $('#editor-empty')?.classList.remove('hidden');
+  }
   const emptyTitle = document.querySelector('.editor-empty-title');
   if (emptyTitle) {
     emptyTitle.textContent =
@@ -2956,6 +2974,10 @@ function bindEvents() {
     }
     $('#file-input').click();
   });
+  $('#editor-close').addEventListener('click', closeEditorModal);
+  $('#editor-modal').addEventListener('mousedown', (ev) => {
+    if (ev.target === $('#editor-modal')) closeEditorModal();
+  });
   $('#cover-box').addEventListener('click', openCoverDialog);
 
   // 新增歌曲：三态切换与拖拽
@@ -3066,6 +3088,7 @@ function bindEvents() {
       $('#search-results').classList.add('hidden');
       $('#settings-modal').classList.add('hidden');
       toggleQueuePanel(false);
+      closeEditorModal();
     }
   });
 }

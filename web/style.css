@@ -1366,3 +1366,30 @@ body[data-bg="photo"] .editor-window .source-bar {
 .drop-ico { font-size: 60px; }
 .drop-title { font-size: 24px; }
 .drop-hint { font-size: 20px; }
+
+/* ================= 搜索：结果直接列在搜索栏下方（普通文档流，不是浮层） ================= */
+.editor-window .search-results {
+  flex: 1; min-height: 0;
+  max-height: none;
+  border: none; border-radius: 0;
+  background: transparent; box-shadow: none;
+  padding: 2px 0;
+}
+.editor-window .search-results .sr-item { padding: 10px 12px; }
+
+/* ================= 解析后内容：独立「编辑片段」弹窗 ================= */
+.editor-dialog {
+  width: 920px; max-width: 94vw; max-height: 92vh;
+  overflow-y: auto;
+  background: var(--elev);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 12px 18px 18px;
+  display: flex; flex-direction: column; gap: 8px;
+  animation: popIn .16s cubic-bezier(.2, .9, .3, 1);
+}
+.editor-dialog-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 2px; }
+.editor-dialog-title { font-size: 13px; color: var(--txt-dim); }
+.editor-dialog .editor { background: transparent; border: none; box-shadow: none; padding: 0; }
+body[data-bg="photo"] .editor-dialog .editor { background: transparent; backdrop-filter: none; }
