@@ -1228,20 +1228,22 @@ body.now-mode .main { grid-column: 1; padding: 0 40px 16px; }
   height: auto;
 }
 
-/* 播放条：右侧操作区收窄约 1/6，并压缩内部间距，保证队列按钮不被挤出 */
+/* 播放条：右侧保持足够宽度，保证队列按钮完整显示 */
 .playbar {
-  grid-template-columns: minmax(300px, 420px) minmax(150px, 1fr) minmax(320px, 360px);
+  grid-template-columns: minmax(300px, 420px) minmax(150px, 1fr) minmax(360px, 430px);
   gap: 16px;
   padding: 0 22px;
 }
-.pb-right { min-width: 0; gap: 4px; }
-.pb-right .icon-btn { font-size: 18px; padding: 5px; }
-.pb-right .plain-select { margin: 0; }
-.pb-right input[type=range] { min-width: 56px; max-width: 96px; flex: 1; }
+.pb-right { min-width: 0; gap: 8px; }
+.pb-right .icon-btn { font-size: 19px; padding: 7px; }
+.pb-right .plain-select { margin: 0 2px; }
+.pb-right input[type=range] { min-width: 72px; }
 .pb-right .plain-select select#rate,
-.pb-right .plain-select select#pb-quality {
-  padding: 4px 18px 4px 6px;
-  font-size: 12px;
-  max-width: 110px;
-  text-overflow: ellipsis;
-}
+.pb-right .plain-select select#pb-quality { max-width: 130px; }
+
+/* 播放栏整体高度下降约 1/6：112 → 94px；播放控制图标放大到 1.5 倍 */
+.app { grid-template-rows: 42px 1fr 94px; }
+.queue-panel { bottom: 94px; }
+.pb-buttons { gap: 16px; }
+.pb-buttons .round { width: 60px; height: 60px; font-size: 42px; }
+.pb-buttons .round.small { width: 50px; height: 50px; font-size: 30px; }
