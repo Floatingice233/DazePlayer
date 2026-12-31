@@ -42,7 +42,7 @@
   #wrap.scrolling #run2 { display: inline-flex; }
   #wrap.scrolling #line { animation: tb-marquee var(--dur, 8s) linear infinite; }
   #wrap.lyric #run2 { display: none; }
-  #wrap.lyric #line { animation: none; transition: transform .5s cubic-bezier(.22, .61, .36, 1); }
+  #wrap.lyric #line { animation: none; transition: transform .08s linear; }
   @keyframes tb-marquee {
     from { transform: translateX(0); }
     to { transform: translateX(calc(-1 * var(--shift, 0px))); }

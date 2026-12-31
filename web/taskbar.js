@@ -12,8 +12,7 @@ const btnLike = document.getElementById('btn-like');
 
 const RUN_GAP = 48;
 const SCROLL_SPEED = 48; // 像素 / 秒
-const LYRIC_TRIGGER_RATIO = 2 / 3;
-const LYRIC_LANDING_RATIO = 0.42;
+const LYRIC_ANCHOR_RATIO = 0.42;
 
 let lastText = null;
 let charCount = 0;
@@ -64,11 +63,7 @@ function resetLineTransform() {
   line.style.transition = '';
 }
 
-function applyLineTransform(offset, shiftPx = 0) {
-  if (shiftPx > 0.5) {
-    const duration = Math.max(380, Math.min(760, 340 + shiftPx * 0.7));
-    line.style.transitionDuration = `${Math.round(duration)}ms`;
-  }
+function applyLineTransform(offset) {
   line.style.transform = `translateX(${-Math.max(0, offset).toFixed(1)}px)`;
 }
 
@@ -86,17 +81,12 @@ function updateLyricScroll(progress) {
   const maxOffset = Math.max(0, textWidth - viewWidth);
   const p = clamp01(progress);
   const highlight = p * textWidth;
-  const before = pageStart;
-  if (highlight < pageStart) {
-    // 用户把进度拖回前面时，重新把当前高亮位置带回视野
-    pageStart = Math.max(0, Math.min(maxOffset, highlight - viewWidth * LYRIC_LANDING_RATIO));
-  } else if (highlight > pageStart + viewWidth * LYRIC_TRIGGER_RATIO && pageStart < maxOffset) {
-    // 高亮到可见区域约 2/3 时开始滑动，滑到约 40% 的位置继续唱
-    pageStart = Math.min(maxOffset, highlight - viewWidth * LYRIC_LANDING_RATIO);
-  }
-  if (p >= 0.999) pageStart = maxOffset;
-  pageStart = Math.max(0, Math.min(maxOffset, pageStart));
-  applyLineTransform(pageStart, Math.abs(pageStart - before));
+  // 高亮走到可见区域约 42%（1/3–1/2 之间）后，文字跟着高亮匀速连续移动；
+  // 高亮保持在 42% 附近，不再分段跳跃。
+  let target = highlight - viewWidth * LYRIC_ANCHOR_RATIO;
+  if (p >= 0.999) target = maxOffset;
+  pageStart = Math.max(0, Math.min(maxOffset, target));
+  applyLineTransform(pageStart);
 }
 
 function layout() {
