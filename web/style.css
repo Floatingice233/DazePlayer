@@ -1157,7 +1157,7 @@ body.now-mode .main { grid-column: 1; padding: 0 40px 16px; }
 .now-tabs { margin: 0 auto; }
 .now-tools { margin-left: auto; }
 .now-head { display: block; text-align: center; padding: 6px 0 4px; }
-.now-head .now-title { font-size: 18px; font-weight: 650; max-width: none; }
+.now-head .now-title { font-size: 24px; font-weight: 700; max-width: none; }
 .now-head .now-artist { font-size: 12px; color: var(--txt-dim); margin-top: 4px; }
 
 .now-body {

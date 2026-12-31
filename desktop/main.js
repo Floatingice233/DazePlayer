@@ -57,6 +57,8 @@ let mediaWatchTimer = null;
 let externalMediaPlaying = false;
 let externalMediaSm = false;
 let externalMediaAudio = false;
+let externalMediaRaw = false;
+let externalMediaTimer = null;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -442,8 +444,8 @@ function taskbarBounds() {
     gaps.sort((a, b) => b.width - a.width);
     if (gaps.length) {
       const g = gaps[0];
-      const marginLeft = Math.min(16, Math.max(6, Math.round(g.width * 0.015)));
-      const marginRight = Math.min(24, Math.max(10, Math.round(g.width * 0.025)));
+      const marginLeft = Math.min(28, Math.max(12, Math.round(g.width * 0.035)));
+      const marginRight = Math.min(16, Math.max(8, Math.round(g.width * 0.018)));
       gap = { x: g.left + marginLeft, width: Math.max(80, g.width - marginLeft - marginRight) };
     }
   }
@@ -579,6 +581,12 @@ function isOwnAudioName(name) {
   return /^(tingmuni|electron)$/i.test(String(name || ''));
 }
 
+const NOTIFY_ONLY_APPS = new Set([
+  'wechat', 'weixin', 'wechatappex', 'wechatapp', 'wecom', 'wxwork',
+  'qq', 'tim', 'dingtalk', 'feishu', 'lark', 'telegram', 'discord',
+  'slack', 'ms-teams', 'teams', 'skype',
+]);
+
 function broadcastToWindows(channel, payload) {
   for (const w of [win, editorWin]) {
     if (w && !w.isDestroyed()) {
@@ -596,7 +604,8 @@ function handleMediaSessions(sessions, audioRaw) {
   if (typeof audioRaw === 'string' && audioRaw) {
     for (const part of audioRaw.split(';')) {
       const [name, , state, kind] = part.split('|');
-      if (state === '1' && kind !== 'sys' && !isOwnAudioName(name)) {
+      const lower = String(name || '').toLowerCase();
+      if (state === '1' && kind !== 'sys' && !isOwnAudioName(name) && !NOTIFY_ONLY_APPS.has(lower)) {
         externalAudio = true;
         break;
       }
@@ -606,9 +615,22 @@ function handleMediaSessions(sessions, audioRaw) {
   externalMediaSm = externalSm;
   externalMediaAudio = externalAudio;
   const external = externalSm || externalAudio;
-  if (external === externalMediaPlaying) return;
-  externalMediaPlaying = external;
-  broadcastToWindows('player:external', { playing: external });
+  if (external === externalMediaRaw) return;
+  externalMediaRaw = external;
+  clearTimeout(externalMediaTimer);
+  externalMediaTimer = null;
+  if (external) {
+    // 持续播放 1.5 秒才算真正的播放器，忽略提示音等短音频
+    externalMediaTimer = setTimeout(() => {
+      externalMediaTimer = null;
+      if (!externalMediaRaw || externalMediaPlaying) return;
+      externalMediaPlaying = true;
+      broadcastToWindows('player:external', { playing: true });
+    }, 1500);
+  } else if (externalMediaPlaying) {
+    externalMediaPlaying = false;
+    broadcastToWindows('player:external', { playing: false });
+  }
 }
 
 function startMediaWatch() {
@@ -983,6 +1005,8 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     quitting = true;
+    clearTimeout(externalMediaTimer);
+    externalMediaTimer = null;
     writeTaskbarTopState(false);
     stopMediaWatch();
     try {
