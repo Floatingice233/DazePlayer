@@ -2,13 +2,14 @@
 
 把一段视频（或音频）里的任意片段，剪成一首属于你自己的歌 —— **在线直接听，或剪切下载到本地**，还能配歌词、换封面。
 
-Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHub Releases 下载 `TingMuni-Setup-1.0.0.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。
+Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitHub Releases](https://github.com/Floatingice233/TingMuni/releases) 下载 `TingMuni-Setup-<版本>.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。
 
 ## 安装与更新
 
 - **安装版**：运行 `TingMuni-Setup-<版本>.exe`，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\TingMuni`，创建桌面和开始菜单快捷方式；卸载在 Windows「设置 → 应用」里进行，卸载会保留曲库、下载、背景主题等用户数据。
 - **检查更新**：设置 → 关于 → 检查更新，会读取 GitHub Releases 的最新版本，下载并校验安装包后启动安装；升级不会删除用户数据。
 - **绿色版**：解压后直接运行 `TingMuni.exe`；升级时替换程序文件即可，`data\`、`media\`、`backdrops\`、`config.json` 等用户数据保留。
+- **从绿色版迁到安装版**：把绿色版里的 `data\`、`media\`、`downloads\`、`backdrops\`、`backdrops.json`、`backdrop.*`、`config.json` 复制到安装目录；如果用了本地歌词识别，再把 `asr-venv\`、`asr-wheels\`、`asr-cache\` 一起复制过去。
 
 ![深色主题](tools/shot-dark.png)
 
@@ -54,7 +55,8 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHu
 - 六种主题色（海蓝 / 青 / 绿 / 紫 / 橙 / 粉），窗口与托盘图标会一起换色
 - 无边框窗口 + 自绘标题栏；所有弹窗、菜单都是应用内样式，不使用系统原生对话框
 - 关闭窗口不会退出，缩到托盘继续播放（可在设置里改成直接退出）
-- 可选图片背景：设置里新建背景主题，选择本地图后可拖动 / 缩放裁剪并命名；标题栏 / 侧栏 / 播放条走亚克力模糊，亚克力强度可在设置里用滑杆调（0–100%）
+- 可选图片背景：设置里新建背景主题，选择本地图后可拖动 / 缩放裁剪并命名，支持重命名和删除；标题栏 / 侧栏 / 播放条走亚克力模糊，亚克力强度可在设置里用滑杆调（0–100%）
+- 设置 → 关于 → 检查更新：读取 GitHub Releases 最新版本，下载并校验安装包后启动安装
 
 ![浅色主题](tools/shot-light.png)
 
@@ -111,12 +113,12 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHu
 - 只识别常见音乐播放器（网易云、QQ 音乐、酷狗、Spotify、PotPlayer、VLC、foobar2000 等）的活动音频会话，以及浏览器媒体会话正在播放且确实有活动音频；未知后台应用、聊天提示音和系统提示音不会触发
 - 外部播放持续 1.5 秒以上才自动暂停本应用并提示；可在「设置 → 通用」关闭「其他播放器播放时自动暂停（让路）」；触发时会把 SMTC / 音频应用名写入 `data\yield.log`，方便排查误判
 
-数据（曲库、缓存、下载、封面）都在程序目录下的 `data\`，**整个文件夹拷走就能带走全部数据**；想卸载直接删文件夹。
+用户数据都在程序目录下：曲库、统计、会话和缓存在 `data\`，封面和上传媒体在 `media\`，导出文件在 `downloads\`，背景主题在 `backdrops\` 和 `backdrops.json`；**整个程序目录拷走就能带走全部数据**。绿色版卸载直接删文件夹；安装版卸载会保留这些用户数据。
 
 > 整个程序目录搬到别的位置也能直接用：只要你没手动改过下载目录，它会自动跟着新位置走（改过的以设置为准）。
 > 曲库文件是 `data\library.json`，万一损坏，启动时会自动备份成 `library.json.broken-<时间戳>`，不会静默覆盖。
 
-> 安装版已内置 **ffmpeg / ffprobe**（`ffmpeg\bin\`），无需另行安装；从源码直接运行或自己打包时，需要系统有 ffmpeg，或用 `XJ_FFMPEG` / `XJ_FFPROBE` 指定路径。
+> 安装包和绿色版打包产物已内置 **ffmpeg 8.1.1 / ffprobe**（`ffmpeg\bin\`，GPL v3 构建，许可证见 `ffmpeg\LICENSE`），无需另行安装；从源码直接运行或自己打包时，需要系统有 ffmpeg，或用 `XJ_FFMPEG` / `XJ_FFPROBE` 指定路径。
 
 设置入口在窗口**右上角的齿轮**。背景主题图片存成程序目录 `backdrops\` 下的文件，主题名称和列表在 `backdrops.json`；旧版单张 `backdrop.jpg` 首次启动会自动迁移成「默认背景」主题。背景下拉菜单里可以切换主题，也可以重命名或删除当前主题。
 界面偏好（主题、主题色、当前背景主题、亚克力强度、音量、播放模式、倍速）与 Cookie 一起保存在程序目录的 `config.json`，不依赖浏览器 localStorage；重启电脑或本地服务端口变化都不会丢。
@@ -156,7 +158,7 @@ npm run icon     :: 重新生成应用图标（需要 Python + Pillow）
 
 安装包使用 Inno Setup 6 编译；需要把 `ISCC.exe` 放进 `tools/.cache/inno/`，或设置环境变量 `ISCC`，脚本会读取 `package.json` 的版本号并生成 `dist\TingMuni-Setup-<版本>.exe` 和对应的 `.sha256`。
 
-发布新版本时：先把 `package.json` 的 `version` 改好，运行 `node tools/build-installer.mjs`，提交后打 `v<版本>` 标签并推送；然后在 GitHub 创建 Release，上传 `dist\TingMuni-Setup-<版本>.exe` 和 `.sha256`。应用里的「检查更新」会自动读取最新 Release。
+发布新版本时：先把 `package.json` 的 `version` 改好并更新 `RELEASE_NOTES.md`，提交后运行 `npm run release`（或 `node tools/release.mjs`；需要 `GH_TOKEN` / `GITHUB_TOKEN`）。脚本会构建安装包、创建并推送 `v<版本>` 标签、创建 GitHub Release 并上传 `dist\TingMuni-Setup-<版本>.exe` 与 `.sha256`。当前版本的本地发布副本统一放在工作区 `release\` 目录（已加入 `.gitignore`）；应用里的「检查更新」会自动读取最新 Release。
 
 ### 目录结构
 
@@ -165,6 +167,7 @@ server.mjs             HTTP 服务：路由、流代理（支持 Range）、各�
 desktop/               桌面版入口（Electron 主进程 + preload）
   main.js              起服务、开窗口、自绘标题栏的窗口控制 IPC
   preload.js           向页面暴露 window.daze（内部桥接名，保留不变）
+  yield.js             其他播放器让路的会话识别
 web/                   前端（无构建，纯静态）
   index.html app.js style.css icons.js
 lib/
@@ -173,15 +176,22 @@ lib/
   lyrics.mjs           LRC/SRT 解析、B站字幕抓取、片段对齐
   asr.mjs  asr.py      本地语音识别（调用独立 python 环境）
   store.mjs            曲库持久化 data/library.json（含歌单/收藏/歌词）
+  session.mjs          播放会话恢复 data/session.json
+  backdrops.mjs        背景主题存储与旧壁纸迁移
   jobs.mjs             耗时任务的进度上报
   providers/           各站点的解析实现
 tools/
   dev-server.mjs       开发用后端
   build-electron.mjs   打包脚本
+  build-installer.mjs  生成 Inno Setup 安装包
+  release.mjs          打标签并发布 GitHub Release
   cdp-v2.mjs           无头浏览器界面测试
   fetch-wheels.mjs     预下载 faster-whisper 依赖（网络差时用）
   make-icon.py         生成图标
 icons/                 应用图标产物
+installer.iss          Inno Setup 安装脚本
+RELEASE_NOTES.md       当前版本发布说明
+release/               本地发布副本（安装包、校验文件、说明；不提交 Git）
 docs/                  各站接口的实测记录
 ```
 

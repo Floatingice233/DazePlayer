@@ -79,6 +79,15 @@ if (!fs.existsSync(INSTALLER)) {
   process.exit(1);
 }
 
+const RELEASE_DIR = path.join(ROOT, 'release');
+fs.mkdirSync(RELEASE_DIR, { recursive: true });
+for (const file of [INSTALLER, CHECKSUM, NOTES_FILE, path.join(ROOT, 'README.md')]) {
+  if (fs.existsSync(file)) {
+    fs.copyFileSync(file, path.join(RELEASE_DIR, path.basename(file)));
+  }
+}
+console.log(`本地发布副本已更新：${RELEASE_DIR}`);
+
 const tagExists = git(['rev-parse', '-q', '--verify', `refs/tags/${TAG}`]).status === 0;
 if (!tagExists) {
   run('git', ['tag', TAG]);
