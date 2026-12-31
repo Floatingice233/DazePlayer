@@ -1494,21 +1494,23 @@ select.daze-native { display: none !important; }
 /* ================= 无边式顶栏：悬浮透明、无底边，内容延伸到窗口顶部 ================= */
 .app { grid-template-rows: 1fr 94px; }
 .titlebar {
-  position: fixed; top: 0; left: 0; right: 0; height: 42px;
+  position: fixed; top: 0; left: 0; right: 0; height: 54px;
   z-index: 80;
-  padding: 6px 6px 0 22px;
+  padding: 12px 6px 0 22px;
   background: transparent !important;
   border-bottom: none !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-.sidebar { grid-row: 1; padding-top: 46px; }
-.main { grid-row: 1; padding-top: 46px; }
+.sidebar { grid-row: 1; padding-top: 58px; }
+.main { grid-row: 1; padding-top: 58px; }
 .playbar { grid-row: 2; }
 body.mode-editor .app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-body.mode-editor .main { padding-top: 46px; }
-body.now-mode .main { padding-top: 46px; }
+body.mode-editor .main { padding-top: 58px; }
+body.now-mode .main { padding-top: 58px; }
+/* 顶栏只保留音符与字标，不再显示「曲库」提示与分隔线 */
+.tb-sep, .tb-hint { display: none !important; }
 
 /* ================= TingMuni 新 Logo 与品牌名 ================= */
 .tb-logo { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; display: inline-flex; flex: none; }
