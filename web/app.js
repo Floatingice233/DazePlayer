@@ -3641,6 +3641,8 @@ function openBgCropDialog(dataUrl, originalName) {
 function openAddModal() {
   const modal = $('#add-modal');
   if (!modal) return;
+  const urlInput = $('#url-input');
+  if (urlInput) urlInput.value = '';
   $('#search-results')?.classList.add('hidden');
   modal.classList.remove('hidden');
   setSourceMode('url');
@@ -4720,6 +4722,8 @@ async function boot() {
     if (trackId) await loadTrackIntoEditor(trackId);
     else {
       setSourceMode('url');
+      const urlInput = $('#url-input');
+      if (urlInput) urlInput.value = '';
       setTimeout(() => $('#url-input')?.focus(), 120);
     }
   } else {
