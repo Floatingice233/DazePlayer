@@ -46,10 +46,28 @@ const TASKBAR_DEFAULT_WIDTH = 380;
 const TASKBAR_MIN_WIDTH = 260;
 const TASKBAR_MAX_WIDTH = 760;
 let taskbarWidth = TASKBAR_DEFAULT_WIDTH;
+const TASKBAR_DEFAULT_FONT_SCALE = 1.5;
+const TASKBAR_MIN_FONT_SCALE = 0.8;
+const TASKBAR_MAX_FONT_SCALE = 2;
+let taskbarFontScale = TASKBAR_DEFAULT_FONT_SCALE;
+const TASKBAR_DEFAULT_ICON_SCALE = 1.15;
+const TASKBAR_MIN_ICON_SCALE = 0.7;
+const TASKBAR_MAX_ICON_SCALE = 1.3;
+let taskbarIconScale = TASKBAR_DEFAULT_ICON_SCALE;
 function clampTaskbarWidth(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return TASKBAR_DEFAULT_WIDTH;
   return Math.max(TASKBAR_MIN_WIDTH, Math.min(TASKBAR_MAX_WIDTH, Math.round(n)));
+}
+function clampTaskbarFontScale(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return TASKBAR_DEFAULT_FONT_SCALE;
+  return Math.max(TASKBAR_MIN_FONT_SCALE, Math.min(TASKBAR_MAX_FONT_SCALE, Math.round(n * 100) / 100));
+}
+function clampTaskbarIconScale(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return TASKBAR_DEFAULT_ICON_SCALE;
+  return Math.max(TASKBAR_MIN_ICON_SCALE, Math.min(TASKBAR_MAX_ICON_SCALE, Math.round(n * 100) / 100));
 }
 let taskbarTheme = 'dark';
 let taskbarThemeCheckedAt = 0;
@@ -340,7 +358,12 @@ function detectTaskbarTheme() {
 function sendTaskbarData() {
   if (!taskbarWin || taskbarWin.isDestroyed()) return;
   try {
-    taskbarWin.webContents.send('taskbar:lyric', { ...taskbarData, theme: taskbarTheme });
+    taskbarWin.webContents.send('taskbar:lyric', {
+      ...taskbarData,
+      theme: taskbarTheme,
+      fontScale: taskbarFontScale,
+      iconScale: taskbarIconScale,
+    });
   } catch {}
 }
 
@@ -780,6 +803,8 @@ async function smokeCheck() {
             controls: !!document.getElementById('btn-prev') && !!document.getElementById('btn-play') && !!document.getElementById('btn-next') && !!document.getElementById('btn-like'),
             command: typeof window.daze?.taskbar?.command === 'function',
             widthApi: typeof window.daze?.taskbar?.setWidth === 'function',
+            fontApi: typeof window.daze?.taskbar?.setFontScale === 'function',
+            iconApi: typeof window.daze?.taskbar?.setIconScale === 'function',
             scrolling: document.getElementById('wrap')?.classList.contains('scrolling') || false,
           }))()`);
         }
@@ -976,6 +1001,16 @@ function setupIpc() {
     repositionTaskbarWindow();
     return { ok: true, width: taskbarWidth };
   });
+  ipcMain.handle('taskbar:set-font-scale', (_evt, scale) => {
+    taskbarFontScale = clampTaskbarFontScale(scale);
+    sendTaskbarData();
+    return { ok: true, scale: taskbarFontScale };
+  });
+  ipcMain.handle('taskbar:set-icon-scale', (_evt, scale) => {
+    taskbarIconScale = clampTaskbarIconScale(scale);
+    sendTaskbarData();
+    return { ok: true, scale: taskbarIconScale };
+  });
   ipcMain.on('taskbar:update', (_evt, data) => {
     taskbarData = {
       text: String(data?.text || ''),
@@ -1013,6 +1048,8 @@ if (!gotLock) {
       setupTray();
       startMediaWatch();
       taskbarWidth = clampTaskbarWidth(readSetting('taskbarLyricWidth', TASKBAR_DEFAULT_WIDTH));
+      taskbarFontScale = clampTaskbarFontScale(readSetting('taskbarLyricFontScale', TASKBAR_DEFAULT_FONT_SCALE));
+      taskbarIconScale = clampTaskbarIconScale(readSetting('taskbarLyricIconScale', TASKBAR_DEFAULT_ICON_SCALE));
       if (readSetting('taskbarLyrics', false)) {
         taskbarEnabled = true;
         createTaskbarWindow();

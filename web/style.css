@@ -926,6 +926,7 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
   overflow: hidden;
 }
 .tb-preview-range {
+  --tb-preview-font-scale: 1.5;
   position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
   height: 48px; max-width: calc(100% - 12px); min-width: 0;
   display: flex; align-items: center; justify-content: flex-end; gap: 6px;
@@ -938,7 +939,7 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
 .tb-preview-text {
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
-  font-size: 22.5px;
+  font-size: calc(var(--tb-preview-font-scale) * 15px);
   line-height: 1.25; font-weight: 500; color: var(--txt-dim);
 }
 .tb-preview-icon {
@@ -947,6 +948,25 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
   border-radius: 6px;
   flex: 0 0 auto; display: block; opacity: .95;
 }
+.tb-icon-preview {
+  --tb-preview-icon-scale: 1.15;
+  display: flex; align-items: center;
+  gap: calc(var(--tb-preview-icon-scale) * 4.5px);
+  height: 48px; padding: 0 10px; box-sizing: border-box;
+  margin-top: 6px;
+  background: rgba(128, 128, 128, .08);
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+}
+.tb-preview-ico { display: inline-flex; align-items: center; justify-content: center; }
+.tb-preview-ico svg {
+  width: calc(var(--tb-preview-icon-scale) * 22.5px);
+  height: calc(var(--tb-preview-icon-scale) * 22.5px);
+  display: block; fill: none; stroke: var(--txt-dim);
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.tb-preview-ico.like svg { stroke: #ff6a6a; }
+.tb-icon-preview .tb-preview-icon { margin-left: 6px; }
 
 /* ================= 设置页（分栏） ================= */
 .settings-dialog {

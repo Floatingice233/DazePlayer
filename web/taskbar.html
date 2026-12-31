@@ -8,6 +8,7 @@
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
     user-select: none;
   }
+  html { --tb-font-scale: 1.5; --tb-icon-scale: 1.15; }
   #wrap {
     --tb-color: #f1f4f8;
     --tb-dim: #b8c1c9;
@@ -19,7 +20,8 @@
   }
   #wrap.show { opacity: 1; }
   #lyric-area {
-    position: relative; flex: 1 1 auto; min-width: 0; height: 36px;
+    position: relative; flex: 1 1 auto; min-width: 0;
+    height: calc(var(--tb-font-scale) * 24px);
     display: flex; align-items: center;
   }
   #viewport {
@@ -29,14 +31,15 @@
   #wrap.scrolling #viewport { justify-content: flex-start; }
   #line {
     display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
-    font-size: 22.5px; line-height: 1.25; font-weight: 500; letter-spacing: .15px;
+    font-size: calc(var(--tb-font-scale) * 15px);
+    line-height: 1.25; font-weight: 500;
+    letter-spacing: calc(var(--tb-font-scale) * .1px);
     color: var(--tb-color); will-change: transform;
   }
   .tb-run { display: inline-flex; align-items: center; white-space: pre; }
-  #run2 { display: none; margin-left: 72px; }
+  #run2 { display: none; margin-left: calc(var(--tb-font-scale) * 48px); }
   #wrap.scrolling #run2 { display: inline-flex; }
   #wrap.scrolling #line { animation: tb-marquee var(--dur, 8s) linear infinite; }
-  html[data-playing="false"] #wrap.scrolling #line { animation-play-state: paused; }
   @keyframes tb-marquee {
     from { transform: translateX(0); }
     to { transform: translateX(calc(-1 * var(--shift, 0px))); }
@@ -59,20 +62,26 @@
   #wrap:hover #viewport { opacity: 0; }
   #controls {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
-    gap: 5.175px; padding-right: 3.45px; box-sizing: border-box;
+    gap: calc(var(--tb-icon-scale) * 4.5px);
+    padding-right: calc(var(--tb-icon-scale) * 3px);
+    box-sizing: border-box;
     opacity: 0; pointer-events: none; transition: opacity .15s ease;
   }
   #wrap:hover #controls { opacity: 1; pointer-events: auto; }
   .tb-btn {
     appearance: none; border: none; background: transparent; color: var(--tb-icon);
-    width: 37.95px; height: 41.4px; padding: 0; border-radius: 10.35px;
+    width: calc(var(--tb-icon-scale) * 33px);
+    height: calc(var(--tb-icon-scale) * 36px);
+    padding: 0; border-radius: calc(var(--tb-icon-scale) * 9px);
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     transition: background .12s ease;
   }
   .tb-btn:hover { background: rgba(128, 128, 128, .22); }
   .tb-btn:active { background: rgba(128, 128, 128, .38); }
   .tb-btn svg {
-    width: 25.875px; height: 25.875px; display: block; fill: none; stroke: currentColor;
+    width: calc(var(--tb-icon-scale) * 22.5px);
+    height: calc(var(--tb-icon-scale) * 22.5px);
+    display: block; fill: none; stroke: currentColor;
     stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .22));
   }

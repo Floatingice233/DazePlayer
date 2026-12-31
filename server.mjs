@@ -492,6 +492,14 @@ async function route(req, res) {
         patch.taskbarLyricWidth = Math.max(260, Math.min(760, Math.round(Number(body.taskbarLyricWidth))));
         prefsTouched = true;
       }
+      if (body.taskbarLyricFontScale !== undefined && Number.isFinite(Number(body.taskbarLyricFontScale))) {
+        patch.taskbarLyricFontScale = Math.max(0.8, Math.min(2, Math.round(Number(body.taskbarLyricFontScale) * 100) / 100));
+        prefsTouched = true;
+      }
+      if (body.taskbarLyricIconScale !== undefined && Number.isFinite(Number(body.taskbarLyricIconScale))) {
+        patch.taskbarLyricIconScale = Math.max(0.7, Math.min(1.3, Math.round(Number(body.taskbarLyricIconScale) * 100) / 100));
+        prefsTouched = true;
+      }
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
       if (['auto', 'dark', 'light'].includes(body.theme)) {
