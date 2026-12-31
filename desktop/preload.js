@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('daze', {
   taskbar: {
     set: (enabled) => ipcRenderer.invoke('taskbar:set', enabled),
     update: (data) => ipcRenderer.send('taskbar:update', data),
+    /** 任务栏歌词上的上一首 / 播放暂停 / 下一首 */
+    command: (action) => ipcRenderer.send('taskbar:command', action),
     onLyric: (cb) => {
       const handler = (_evt, data) => cb(data);
       ipcRenderer.on('taskbar:lyric', handler);

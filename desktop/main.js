@@ -41,7 +41,8 @@ let trayHintShown = false;
 let editorWin = null;
 let taskbarWin = null;
 let taskbarEnabled = false;
-let taskbarData = { text: '', title: '', playing: false, progress: 0 };
+let taskbarData = { text: '', title: '', artist: '', playing: false, progress: 0 };
+const TASKBAR_MAX_WIDTH = 380;
 let taskbarTheme = 'dark';
 let taskbarThemeCheckedAt = 0;
 let taskbarLayout = null;
@@ -454,7 +455,9 @@ function taskbarBounds() {
     const w = Math.min(620, Math.max(340, Math.round(workArea.width * 0.38)));
     gap = { x: bar.x + bar.width - w - 230, width: w };
   }
-  return { x: gap.x, y: bar.y, width: gap.width, height: bar.height };
+  // 歌词区域限宽并贴右，给任务栏其他内容留出空间
+  const width = Math.min(gap.width, TASKBAR_MAX_WIDTH);
+  return { x: gap.x + gap.width - width, y: bar.y, width, height: bar.height };
 }
 
 function windowHandleString(w) {
@@ -543,7 +546,8 @@ function createTaskbarWindow() {
   });
   taskbarWin.setAlwaysOnTop(true, 'screen-saver');
   taskbarWin.setSkipTaskbar(true);
-  taskbarWin.setIgnoreMouseEvents(true);
+  // 需要接收鼠标悬停与按钮点击；窗口只覆盖任务栏的空闲区域
+  taskbarWin.setIgnoreMouseEvents(false);
   taskbarHwnd = windowHandleString(taskbarWin);
   taskbarWin.on('show', reassertTaskbarTop);
   taskbarWin.loadURL(`${serverInfo.url}taskbar.html`);
@@ -754,14 +758,22 @@ async function smokeCheck() {
       let taskbarCheck = { created: false };
       try {
         await win.webContents.executeJavaScript(
-          `window.daze.taskbar.set(true).then(() => { window.daze.taskbar.update({ text: '任务栏歌词自检', title: '自检', playing: true }); return true; })`,
+          `window.daze.taskbar.set(true).then(() => { window.daze.taskbar.update({ text: '任务栏歌词自检：这是一句很长很长的歌词，用来验证超出长度限制后能够自动滚动显示完整内容', title: '自检', playing: true }); return true; })`,
         );
         await new Promise((r) => setTimeout(r, 1000));
         const tbWins = BrowserWindow.getAllWindows().filter(
           (w) => !w.isDestroyed() && w.webContents.getURL().includes('taskbar.html'),
         );
         taskbarCheck.created = tbWins.length > 0;
-        if (tbWins[0]) taskbarCheck.visible = tbWins[0].isVisible();
+        if (tbWins[0]) {
+          taskbarCheck.visible = tbWins[0].isVisible();
+          taskbarCheck.ui = await tbWins[0].webContents.executeJavaScript(`(() => ({
+            icon: (document.getElementById('app-icon')?.naturalWidth || 0) > 0,
+            controls: !!document.getElementById('btn-prev') && !!document.getElementById('btn-play') && !!document.getElementById('btn-next'),
+            command: typeof window.daze?.taskbar?.command === 'function',
+            scrolling: document.getElementById('wrap')?.classList.contains('scrolling') || false,
+          }))()`);
+        }
         await win.webContents.executeJavaScript(`window.daze.taskbar.set(false)`);
         await new Promise((r) => setTimeout(r, 300));
       } catch (e) {
@@ -954,12 +966,16 @@ function setupIpc() {
     taskbarData = {
       text: String(data?.text || ''),
       title: String(data?.title || ''),
+      artist: String(data?.artist || ''),
       playing: Boolean(data?.playing),
       progress: Math.max(0, Math.min(1, Number(data?.progress) || 0)),
     };
     refreshTaskbarTheme();
     sendTaskbarData();
     updateTaskbarVisibility();
+  });
+  ipcMain.on('taskbar:command', (_evt, action) => {
+    if (['prev', 'next', 'toggle'].includes(action)) sendPlayerCmd(action);
   });
 
 }

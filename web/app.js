@@ -1892,11 +1892,15 @@ function pushTaskbarLyric() {
   const line = lines[idx];
   const pos = Math.max(0, (libAudio.currentTime || 0) - (t?.start || 0));
   const info = line ? lyricProgressAt(t, idx, pos) : null;
+  const lyricText = line && line.text ? line.text : '';
+  // 没有歌词（或还没到第一句）时直接显示歌名和歌手
+  const fallback = t ? [t.title, t.artist].filter(Boolean).join(' - ') : '';
   bridge.update({
-    text: t && line ? line.text : '',
+    text: lyricText || fallback,
     title: t?.title || '',
+    artist: t?.artist || '',
     playing: Boolean(libAudio.src && !libAudio.paused),
-    progress: info ? info.progress : 0,
+    progress: lyricText && info ? info.progress : 1,
   });
 }
 

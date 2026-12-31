@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-playing="true">
 <head>
 <meta charset="utf-8" />
 <style>
@@ -9,17 +9,35 @@
     user-select: none; -webkit-font-smoothing: antialiased;
   }
   #wrap {
-    height: 100%; display: flex; align-items: center; justify-content: flex-end;
-    padding: 0 4px 0 2px; box-sizing: border-box; opacity: 0; transition: opacity .2s ease;
-  }
-  #wrap.show { opacity: 1; }
-  #line {
     --tb-color: #f4f7ff;
     --tb-dim: rgba(244, 247, 255, .42);
-    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    height: 100%; display: flex; align-items: center; justify-content: flex-end;
+    gap: 5px; padding: 0 5px 0 2px; box-sizing: border-box;
+    opacity: 0; transition: opacity .2s ease;
+  }
+  #wrap.show { opacity: 1; }
+  #lyric-area {
+    position: relative; flex: 1 1 auto; min-width: 0; height: 22px;
+    display: flex; align-items: center;
+  }
+  #viewport {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: flex-end;
+    overflow: hidden; transition: opacity .15s ease;
+  }
+  #wrap.scrolling #viewport { justify-content: flex-start; }
+  #line {
+    display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
     font-size: 13px; line-height: 1.2; font-weight: 500; letter-spacing: .2px;
-    color: var(--tb-color);
-    padding: 0 2px; text-align: right;
+    color: var(--tb-color); will-change: transform;
+  }
+  .tb-run { display: inline-flex; align-items: center; white-space: pre; }
+  #run2 { display: none; margin-left: 48px; }
+  #wrap.scrolling #run2 { display: inline-flex; }
+  #wrap.scrolling #line { animation: tb-marquee var(--dur, 8s) linear infinite; }
+  html[data-playing="false"] #wrap.scrolling #line { animation-play-state: paused; }
+  @keyframes tb-marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-1 * var(--shift, 0px))); }
   }
   #line .tb-char {
     background: linear-gradient(
@@ -35,12 +53,55 @@
     -webkit-text-fill-color: transparent;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35));
   }
-  html[data-theme="light"] #line { --tb-color: #1f2430; --tb-dim: rgba(31, 36, 48, .42); }
+  /* 悬停时用上一首 / 播放暂停 / 下一首替换歌词文字，图标始终留在最右侧 */
+  #wrap:hover #viewport { opacity: 0; }
+  #controls {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    gap: 4px; opacity: 0; pointer-events: none; transition: opacity .15s ease;
+  }
+  #wrap:hover #controls { opacity: 1; pointer-events: auto; }
+  .tb-btn {
+    appearance: none; border: none; background: transparent; color: var(--tb-color);
+    width: 24px; height: 22px; padding: 0; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: background .12s ease;
+  }
+  .tb-btn:hover { background: rgba(128, 128, 128, .28); }
+  .tb-btn:active { background: rgba(128, 128, 128, .42); }
+  .tb-btn svg { width: 14px; height: 14px; display: block; fill: currentColor; }
+  .tb-btn .ico-pause { display: none; }
+  html[data-playing="true"] .tb-btn .ico-play { display: none; }
+  html[data-playing="true"] .tb-btn .ico-pause { display: block; }
+  #app-icon {
+    width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; display: block;
+    opacity: .96; pointer-events: none; -webkit-user-drag: none;
+  }
+  html[data-theme="light"] #wrap { --tb-color: #1f2430; --tb-dim: rgba(31, 36, 48, .42); }
   html[data-theme="light"] #line .tb-char { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)); }
+  html[data-theme="light"] .tb-btn svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)); }
 </style>
 </head>
 <body>
-<div id="wrap"><div id="line"></div></div>
+<div id="wrap">
+  <div id="lyric-area">
+    <div id="viewport">
+      <div id="line"><span class="tb-run" id="run1"></span><span class="tb-run" id="run2" aria-hidden="true"></span></div>
+    </div>
+    <div id="controls">
+      <button class="tb-btn" id="btn-prev" type="button" title="上一首" aria-label="上一首">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm12 0v12l-8.5-6z"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-play" type="button" title="播放" aria-label="播放/暂停">
+        <span class="ico-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="ico-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></span>
+      </button>
+      <button class="tb-btn" id="btn-next" type="button" title="下一首" aria-label="下一首">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 6v12l8.5-6z"/></svg>
+      </button>
+    </div>
+  </div>
+  <img id="app-icon" src="/logo.png" alt="TingMuni" title="任务栏歌词已开启" draggable="false" />
+</div>
 <script src="/taskbar.js"></script>
 </body>
 </html>
