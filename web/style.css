@@ -926,7 +926,6 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
   overflow: hidden;
 }
 .tb-preview-range {
-  --tb-preview-scale: 1.5;
   position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
   height: 48px; max-width: calc(100% - 12px); min-width: 0;
   display: flex; align-items: center; justify-content: flex-end; gap: 6px;
@@ -939,13 +938,13 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
 .tb-preview-text {
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
-  font-size: calc(var(--tb-preview-scale) * 15px);
+  font-size: 22.5px;
   line-height: 1.25; font-weight: 500; color: var(--txt-dim);
 }
 .tb-preview-icon {
-  width: calc(var(--tb-preview-scale) * 16px);
-  height: calc(var(--tb-preview-scale) * 16px);
-  border-radius: calc(var(--tb-preview-scale) * 4px);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   flex: 0 0 auto; display: block; opacity: .95;
 }
 

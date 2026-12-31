@@ -46,19 +46,10 @@ const TASKBAR_DEFAULT_WIDTH = 380;
 const TASKBAR_MIN_WIDTH = 260;
 const TASKBAR_MAX_WIDTH = 760;
 let taskbarWidth = TASKBAR_DEFAULT_WIDTH;
-const TASKBAR_DEFAULT_SCALE = 1.5;
-const TASKBAR_MIN_SCALE = 0.8;
-const TASKBAR_MAX_SCALE = 2;
-let taskbarScale = TASKBAR_DEFAULT_SCALE;
 function clampTaskbarWidth(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return TASKBAR_DEFAULT_WIDTH;
   return Math.max(TASKBAR_MIN_WIDTH, Math.min(TASKBAR_MAX_WIDTH, Math.round(n)));
-}
-function clampTaskbarScale(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return TASKBAR_DEFAULT_SCALE;
-  return Math.max(TASKBAR_MIN_SCALE, Math.min(TASKBAR_MAX_SCALE, Math.round(n * 100) / 100));
 }
 let taskbarTheme = 'dark';
 let taskbarThemeCheckedAt = 0;
@@ -349,7 +340,7 @@ function detectTaskbarTheme() {
 function sendTaskbarData() {
   if (!taskbarWin || taskbarWin.isDestroyed()) return;
   try {
-    taskbarWin.webContents.send('taskbar:lyric', { ...taskbarData, theme: taskbarTheme, scale: taskbarScale });
+    taskbarWin.webContents.send('taskbar:lyric', { ...taskbarData, theme: taskbarTheme });
   } catch {}
 }
 
@@ -985,11 +976,6 @@ function setupIpc() {
     repositionTaskbarWindow();
     return { ok: true, width: taskbarWidth };
   });
-  ipcMain.handle('taskbar:set-scale', (_evt, scale) => {
-    taskbarScale = clampTaskbarScale(scale);
-    sendTaskbarData();
-    return { ok: true, scale: taskbarScale };
-  });
   ipcMain.on('taskbar:update', (_evt, data) => {
     taskbarData = {
       text: String(data?.text || ''),
@@ -1027,7 +1013,6 @@ if (!gotLock) {
       setupTray();
       startMediaWatch();
       taskbarWidth = clampTaskbarWidth(readSetting('taskbarLyricWidth', TASKBAR_DEFAULT_WIDTH));
-      taskbarScale = clampTaskbarScale(readSetting('taskbarLyricScale', TASKBAR_DEFAULT_SCALE));
       if (readSetting('taskbarLyrics', false)) {
         taskbarEnabled = true;
         createTaskbarWindow();
