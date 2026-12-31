@@ -952,9 +952,8 @@ function setupIpc() {
     return { ok: true, path: res.filePaths[0] };
   });
 
-  // 选一张图当界面背景：主进程读文件、直接发给本地服务保存
+  // 选一张图当界面背景：返回 data URL，由渲染进程裁剪、命名后再保存为主题
   ipcMain.handle('backdrop:pick', async () => {
-    if (!serverInfo) return { ok: false, error: '服务还没起来' };
     const res = await dialog.showOpenDialog(win, {
       title: '选择背景图片',
       properties: ['openFile'],
@@ -965,16 +964,13 @@ function setupIpc() {
     try {
       const buf = fs.readFileSync(file);
       if (buf.length > 24 * 1024 * 1024) return { ok: false, error: '图片太大（上限 24MB）' };
-      const r = await fetch(`${serverInfo.url}api/backdrop`, {
-        method: 'POST',
-        headers: {
-          'x-file-name': encodeURIComponent(path.basename(file)),
-          'content-type': 'application/octet-stream',
-        },
-        body: buf,
-      });
-      if (!r.ok) return { ok: false, error: (await r.text()).slice(0, 160) };
-      return { ok: true };
+      const ext = path.extname(file).slice(1).toLowerCase();
+      const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] || 'image/jpeg';
+      return {
+        ok: true,
+        dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
+        name: path.basename(file),
+      };
     } catch (e) {
       return { ok: false, error: e.message };
     }

@@ -14,6 +14,15 @@ import { createJob, getJob, finishJob } from './lib/jobs.mjs';
 import { transcribeTrack, asrStatus } from './lib/asr.mjs';
 import * as stats from './lib/stats.mjs';
 import { loadSession, saveSession } from './lib/session.mjs';
+import {
+  ensureLegacyTheme,
+  activeBackdropFile,
+  listThemes,
+  getTheme,
+  themeFilePath,
+  createTheme,
+  deleteTheme,
+} from './lib/backdrops.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
 
 const MIME = {
@@ -48,16 +57,6 @@ const MIME = {
 };
 
 const COVERS_DIR = path.join(MEDIA_DIR, 'covers');
-
-const BACKDROP_NAMES = ['backdrop.jpg', 'backdrop.png', 'backdrop.webp'];
-
-function findBackdrop() {
-  for (const name of BACKDROP_NAMES) {
-    const file = path.join(USER_DIR, name);
-    if (fs.existsSync(file)) return file;
-  }
-  return '';
-}
 
 function saveCoverBuffer(buf, ext) {
   fs.mkdirSync(COVERS_DIR, { recursive: true });
@@ -452,7 +451,7 @@ async function route(req, res) {
       asr: asrStatus(),
       downloadDir: cfg.downloadDir,
       dataDir: DATA_DIR,
-      hasBackdrop: Boolean(findBackdrop()),
+      hasBackdrop: Boolean(activeBackdropFile()),
       cacheDir: CACHE_DIR,
       root: ROOT,
     });
@@ -507,9 +506,15 @@ async function route(req, res) {
         patch.theme = body.theme;
         prefsTouched = true;
       }
-      if (['none', 'photo'].includes(body.background)) {
+      if (body.background === 'none' || body.background === 'photo') {
         patch.background = body.background;
         prefsTouched = true;
+      } else if (typeof body.background === 'string' && body.background.startsWith('theme:')) {
+        const bgTheme = getTheme(body.background.slice('theme:'.length));
+        if (bgTheme) {
+          patch.background = body.background;
+          prefsTouched = true;
+        }
       }
       if (body.glass !== undefined && Number.isFinite(Number(body.glass))) {
         patch.glass = Math.max(0, Math.min(100, Number(body.glass)));
@@ -889,34 +894,59 @@ async function route(req, res) {
     return;
   }
 
-  if (p === '/api/backdrop') {
-    if (method === 'GET') {
-      const file = findBackdrop();
-      if (!file) {
-        fail(res, 404, '还没有设置背景图');
-        return;
-      }
-      sendFile(req, res, file);
+  if (p === '/api/backdrop/themes' && method === 'GET') {
+    json(res, 200, { ok: true, themes: listThemes(), background: loadConfig().background || 'none' });
+    return;
+  }
+
+  if (p === '/api/backdrop/themes' && method === 'POST') {
+    const rawName = req.headers['x-file-name']
+      ? decodeURIComponent(String(req.headers['x-file-name']))
+      : 'backdrop.jpg';
+    const ext = (path.extname(rawName) || '.jpg').slice(1).toLowerCase();
+    const buf = await readBody(req, 24 * 1024 * 1024);
+    const rawThemeName = req.headers['x-theme-name']
+      ? decodeURIComponent(String(req.headers['x-theme-name']))
+      : '';
+    const theme = createTheme({ name: rawThemeName, ext, buffer: buf });
+    const background = `theme:${theme.id}`;
+    saveConfig({ background });
+    json(res, 200, {
+      ok: true,
+      theme: { id: theme.id, name: theme.name },
+      themes: listThemes(),
+      background,
+    });
+    return;
+  }
+
+  if (p.startsWith('/api/backdrop/themes/') && method === 'DELETE') {
+    const id = decodeURIComponent(p.slice('/api/backdrop/themes/'.length));
+    const result = deleteTheme(id);
+    if (!result.ok) throw new Error(result.error || '删除背景主题失败');
+    json(res, 200, { ok: true, themes: listThemes(), background: result.background });
+    return;
+  }
+
+  if (p.startsWith('/api/backdrop/theme/') && method === 'GET') {
+    const id = decodeURIComponent(p.slice('/api/backdrop/theme/'.length));
+    const theme = getTheme(id);
+    if (!theme) {
+      fail(res, 404, '背景主题不存在');
       return;
     }
-    if (method === 'POST') {
-      const rawName = req.headers['x-file-name']
-        ? decodeURIComponent(String(req.headers['x-file-name']))
-        : 'backdrop.jpg';
-      const ext = (path.extname(rawName) || '.jpg').slice(1).toLowerCase();
-      if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) throw new Error('背景图只支持 jpg / png / webp');
-      const buf = await readBody(req, 24 * 1024 * 1024);
-      if (!buf.length) throw new Error('没有收到图片内容');
-      for (const name of BACKDROP_NAMES) fs.rmSync(path.join(USER_DIR, name), { force: true });
-      fs.writeFileSync(path.join(USER_DIR, `backdrop.${ext === 'jpeg' ? 'jpg' : ext}`), buf);
-      json(res, 200, { ok: true });
+    sendFile(req, res, themeFilePath(theme));
+    return;
+  }
+
+  if (p === '/api/backdrop' && method === 'GET') {
+    const file = activeBackdropFile();
+    if (!file) {
+      fail(res, 404, '还没有设置背景图');
       return;
     }
-    if (method === 'DELETE') {
-      for (const name of BACKDROP_NAMES) fs.rmSync(path.join(USER_DIR, name), { force: true });
-      json(res, 200, { ok: true });
-      return;
-    }
+    sendFile(req, res, file);
+    return;
   }
 
   if (p === '/api/cover' && method === 'GET') {
@@ -1031,6 +1061,11 @@ function createServer() {
 export async function startServer(opts = {}) {
   const cfg = loadConfig();
   ensureDirs();
+  try {
+    ensureLegacyTheme();
+  } catch (e) {
+    console.warn(`⚠ 背景主题迁移失败：${e.message}`);
+  }
   const host = opts.host || process.env.XJ_HOST || cfg.host;
   const port = Number(opts.port ?? process.env.XJ_PORT ?? cfg.port);
   const bins = await resolveBinaries().catch((e) => {

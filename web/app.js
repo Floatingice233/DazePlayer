@@ -28,6 +28,7 @@ const state = {
   dragQueueId: null,
   queueTitle: '全部歌曲',
   queueFilter: '',
+  bgThemes: [],
   mode: localStorage.getItem('xj.mode') || 'loop-all',
   rate: Number(localStorage.getItem('xj.rate')) || 1,
   volume: Number(localStorage.getItem('xj.volume') ?? 0.9),
@@ -3282,13 +3283,78 @@ function closeEditorModal() {
 
 /* ---------------- 界面背景 ---------------- */
 
-function applyBg(mode = 'none', persist = true) {
-  const usePhoto = mode === 'photo';
-  document.body.dataset.bg = usePhoto ? 'photo' : 'none';
-  localStorage.setItem('xj.bg', usePhoto ? 'photo' : 'none');
-  if (persist) savePref({ background: usePhoto ? 'photo' : 'none' });
+function updateBgDeleteButton() {
   const sel = $('#set-bg');
-  if (sel) sel.value = usePhoto ? 'photo' : 'none';
+  const btn = $('#btn-delete-bg');
+  if (!btn) return;
+  const active = sel?.value || 'none';
+  const isTheme = active.startsWith('theme:');
+  btn.disabled = !isTheme;
+  btn.title = isTheme ? '删除当前背景主题' : '先选择一个自定义背景主题';
+}
+
+function renderBgSelect(active) {
+  const sel = $('#set-bg');
+  if (!sel) return;
+  sel.innerHTML = '';
+  const none = document.createElement('option');
+  none.value = 'none';
+  none.textContent = '无';
+  sel.appendChild(none);
+  for (const theme of state.bgThemes || []) {
+    const opt = document.createElement('option');
+    opt.value = `theme:${theme.id}`;
+    opt.textContent = theme.name || '未命名背景';
+    sel.appendChild(opt);
+  }
+  const value = active && active !== 'none' ? String(active) : 'none';
+  if (value !== 'none' && ![...sel.options].some((o) => o.value === value)) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value === 'photo' ? '当前背景图' : '已选背景';
+    sel.appendChild(opt);
+  }
+  sel.value = value;
+  updateBgDeleteButton();
+}
+
+async function loadBgThemes() {
+  try {
+    const data = await api('/api/backdrop/themes');
+    state.bgThemes = Array.isArray(data.themes) ? data.themes : [];
+    return data;
+  } catch {
+    state.bgThemes = [];
+    return null;
+  }
+}
+
+function applyBg(mode = 'none', persist = true) {
+  const value = mode && mode !== 'none' ? String(mode) : 'none';
+  const usePhoto = value !== 'none';
+  document.body.dataset.bg = usePhoto ? 'photo' : 'none';
+  if (usePhoto) {
+    const id = value.startsWith('theme:') ? value.slice('theme:'.length) : '';
+    const url = id
+      ? `/api/backdrop/theme/${encodeURIComponent(id)}?t=${Date.now()}`
+      : `/api/backdrop?t=${Date.now()}`;
+    document.body.style.setProperty('--bg-image', `url("${url}")`);
+  } else {
+    document.body.style.removeProperty('--bg-image');
+  }
+  localStorage.setItem('xj.bg', value);
+  if (persist) savePref({ background: value });
+  const sel = $('#set-bg');
+  if (sel) {
+    if (![...sel.options].some((o) => o.value === value)) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = value === 'photo' ? '当前背景图' : '已选背景';
+      sel.appendChild(opt);
+    }
+    sel.value = value;
+  }
+  updateBgDeleteButton();
 }
 
 /** 亚克力强度：0 = 几乎实心，100 = 最通透 */
@@ -3322,8 +3388,244 @@ async function pickBackdrop() {
     toast(res?.error || '没能读取这张图片', true);
     return;
   }
-  applyBg('photo');
-  toast('背景图已更新');
+  if (!res?.dataUrl) {
+    toast('没能读取这张图片', true);
+    return;
+  }
+  openBgCropDialog(res.dataUrl, res.name || '我的背景');
+}
+
+function openBgCropDialog(dataUrl, originalName) {
+  const host = $('#bg-crop-modal');
+  if (!host) return;
+  host.innerHTML = '';
+  host.classList.remove('hidden');
+  const baseName = String(originalName || '我的背景').replace(/\.[^.]+$/, '').trim().slice(0, 40) || '我的背景';
+  const card = el('div', 'dialog bg-crop-dialog');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = `
+    <div class="dialog-head">
+      <span class="dialog-ico">${window.iconHtml('image')}</span>
+      <div>
+        <div class="dialog-title">裁剪背景并保存为主题</div>
+        <div class="dialog-desc">拖动图片调整位置，滚轮或滑块缩放。框内就是最终显示范围。</div>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="bg-crop-stage" id="bg-crop-stage"><img id="bg-crop-img" alt="" draggable="false" /></div>
+      <div class="field">
+        <label for="bg-crop-zoom">缩放<span class="field-val" id="bg-crop-zoom-val">100%</span></label>
+        <input id="bg-crop-zoom" type="range" min="1" max="3" step="0.01" value="1" />
+      </div>
+      <div class="field">
+        <label for="bg-crop-name">主题名称</label>
+        <input id="bg-crop-name" maxlength="40" spellcheck="false" placeholder="例如：海边日落" value="${escapeHtml(baseName)}" />
+        <div class="field-hint">保存后会出现在背景下拉菜单，可随时切换或删除。</div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button class="ghost" data-act="cancel">取消</button>
+      <button class="primary" data-act="save">保存主题</button>
+    </div>`;
+  host.appendChild(card);
+
+  const stage = card.querySelector('#bg-crop-stage');
+  const img = card.querySelector('#bg-crop-img');
+  const zoomInput = card.querySelector('#bg-crop-zoom');
+  const zoomVal = card.querySelector('#bg-crop-zoom-val');
+  const nameInput = card.querySelector('#bg-crop-name');
+  const saveBtn = card.querySelector('[data-act="save"]');
+  const cancelBtn = card.querySelector('[data-act="cancel"]');
+  let closed = false;
+  let imgW = 0;
+  let imgH = 0;
+  let baseScale = 1;
+  let zoom = 1;
+  let dx = 0;
+  let dy = 0;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let startDx = 0;
+  let startDy = 0;
+
+  const aspect = Math.max(0.8, Math.min(2.4, window.innerWidth / Math.max(1, window.innerHeight)));
+  let frameW = Math.min(660, Math.max(320, window.innerWidth - 140));
+  let frameH = frameW / aspect;
+  if (frameH > 360) {
+    frameH = 360;
+    frameW = frameH * aspect;
+  }
+  stage.style.width = `${frameW}px`;
+  stage.style.height = `${frameH}px`;
+
+  function apply() {
+    img.style.transform = `translate(${dx}px, ${dy}px) scale(${baseScale * zoom})`;
+  }
+
+  function clampPan() {
+    const dw = imgW * baseScale * zoom;
+    const dh = imgH * baseScale * zoom;
+    dx = Math.min(0, Math.max(frameW - dw, dx));
+    dy = Math.min(0, Math.max(frameH - dh, dy));
+  }
+
+  function setZoom(z) {
+    const next = Math.max(1, Math.min(3, Number(z) || 1));
+    zoomInput.value = String(next);
+    zoomVal.textContent = `${Math.round(next * 100)}%`;
+    paintRange(zoomInput);
+    if (!imgW) {
+      zoom = next;
+      return;
+    }
+    const oldScale = baseScale * zoom;
+    const cx = (frameW / 2 - dx) / oldScale;
+    const cy = (frameH / 2 - dy) / oldScale;
+    zoom = next;
+    const newScale = baseScale * zoom;
+    dx = frameW / 2 - cx * newScale;
+    dy = frameH / 2 - cy * newScale;
+    clampPan();
+    apply();
+  }
+
+  img.onload = () => {
+    imgW = img.naturalWidth || 0;
+    imgH = img.naturalHeight || 0;
+    if (!imgW || !imgH) {
+      toast('图片无法读取', true);
+      close();
+      return;
+    }
+    baseScale = Math.max(frameW / imgW, frameH / imgH);
+    zoom = 1;
+    dx = (frameW - imgW * baseScale) / 2;
+    dy = (frameH - imgH * baseScale) / 2;
+    img.style.width = `${imgW}px`;
+    img.style.height = `${imgH}px`;
+    apply();
+    zoomInput.value = '1';
+    zoomVal.textContent = '100%';
+    paintRange(zoomInput);
+  };
+  img.onerror = () => {
+    toast('图片无法读取', true);
+    close();
+  };
+  img.src = dataUrl;
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    startDx = dx;
+    startDy = dy;
+    try {
+      stage.setPointerCapture(e.pointerId);
+    } catch {}
+    stage.classList.add('dragging');
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    dx = startDx + (e.clientX - startX);
+    dy = startDy + (e.clientY - startY);
+    clampPan();
+    apply();
+  });
+  const endDrag = (e) => {
+    dragging = false;
+    stage.classList.remove('dragging');
+    try {
+      if (e?.pointerId !== undefined) stage.releasePointerCapture(e.pointerId);
+    } catch {}
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      setZoom(zoom + (e.deltaY < 0 ? 0.08 : -0.08));
+    },
+    { passive: false },
+  );
+  zoomInput.addEventListener('input', () => setZoom(Number(zoomInput.value)));
+
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }
+  const onHostDown = (e) => {
+    if (e.target === host) close();
+  };
+  function close() {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    host.removeEventListener('mousedown', onHostDown);
+    host.classList.add('hidden');
+    host.innerHTML = '';
+  }
+  document.addEventListener('keydown', onKey, true);
+  host.addEventListener('mousedown', onHostDown);
+  cancelBtn.addEventListener('click', close);
+
+  saveBtn.addEventListener('click', async () => {
+    if (!imgW || !imgH) return;
+    const name = nameInput.value.trim().slice(0, 40);
+    if (!name) {
+      toast('请填写主题名称', true);
+      nameInput.focus();
+      return;
+    }
+    const scale = baseScale * zoom;
+    const sx = Math.max(0, -dx / scale);
+    const sy = Math.max(0, -dy / scale);
+    const sw = Math.min(imgW - sx, frameW / scale);
+    const sh = Math.min(imgH - sy, frameH / scale);
+    const outW = Math.max(1, Math.min(2560, Math.round(sw)));
+    const outH = Math.max(1, Math.round(outW * (sh / sw)));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+    saveBtn.disabled = true;
+    saveBtn.textContent = '正在保存…';
+    try {
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('生成裁剪图片失败'))), 'image/jpeg', 0.92);
+      });
+      const res = await fetch('/api/backdrop/themes', {
+        method: 'POST',
+        headers: {
+          'content-type': 'image/jpeg',
+          'x-file-name': 'backdrop.jpg',
+          'x-theme-name': encodeURIComponent(name),
+        },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || `保存失败（HTTP ${res.status}）`);
+      state.bgThemes = data.themes || [];
+      const active = data.background || 'none';
+      close();
+      renderBgSelect(active);
+      applyBg(active, true);
+      toast('背景主题已保存');
+    } catch (e) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '保存主题';
+      toast(e.message, true);
+    }
+  });
 }
 
 /* ---------------- 编辑窗口（独立 BrowserWindow） ---------------- */
@@ -3420,6 +3722,7 @@ function updateTaskbarPreview() {
 
 async function openSettings() {
   const cfg = (await api('/api/config')).config;
+  const bgData = await loadBgThemes();
   $('#set-dir').value = cfg.downloadDir || '';
   $('#set-format').value = cfg.exportFormat || 'm4a';
   $('#set-mode').value = cfg.exportMode || 'fast';
@@ -3432,6 +3735,7 @@ async function openSettings() {
   $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
   $('#set-yield').checked = cfg.yieldToOtherPlayers !== false;
   $('#set-taskbar').checked = cfg.taskbarLyrics === true;
+  renderBgSelect(bgData?.background || cfg.background || 'none');
   const tbw = Math.max(260, Math.min(760, Number(cfg.taskbarLyricWidth) || 380));
   $('#set-taskbar-width').value = String(tbw);
   const tbf = Math.max(0.8, Math.min(2, Number(cfg.taskbarLyricFontScale) || 1.5));
@@ -4084,6 +4388,32 @@ function bindEvents() {
 
   $('#tb-settings').addEventListener('click', () => openSettings().catch((e) => toast(e.message, true)));
   $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
+  $('#btn-delete-bg').addEventListener('click', async () => {
+    const sel = $('#set-bg');
+    const value = sel?.value || 'none';
+    if (!value.startsWith('theme:')) return;
+    const id = value.slice('theme:'.length);
+    const theme = (state.bgThemes || []).find((t) => t.id === id);
+    const ok = await openDialog({
+      title: '删除背景主题',
+      message: `确定删除「${escapeHtml(theme?.name || '这个主题')}」吗？`,
+      icon: 'trash',
+      danger: true,
+      confirmText: '删除',
+      cancelText: '取消',
+    });
+    if (!ok) return;
+    try {
+      const data = await api(`/api/backdrop/themes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      state.bgThemes = data.themes || [];
+      const active = data.background || 'none';
+      renderBgSelect(active);
+      applyBg(active, true);
+      toast('背景主题已删除');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
   $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
   $('#set-glass').addEventListener('input', (e) => applyGlass(e.target.value));
   $('#set-taskbar-width').addEventListener('input', (e) => {

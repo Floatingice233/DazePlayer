@@ -188,6 +188,7 @@
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <div id="dialog-host" class="dialog-host hidden"></div>
+<div id="bg-crop-modal" class="dialog-host hidden"></div>
 
 <div id="add-modal" class="dialog-host hidden">
   <div id="editor-window" class="editor-window" role="dialog" aria-modal="true" aria-label="新增歌曲">
@@ -435,10 +436,11 @@
             <div class="field-inline">
               <select id="set-bg">
                 <option value="none">无</option>
-                <option value="photo">图片（亚克力）</option>
               </select>
-              <button id="btn-pick-bg" class="ghost small">选择图片</button>
+              <button id="btn-pick-bg" class="ghost small">新建主题</button>
+              <button id="btn-delete-bg" class="ghost small" title="删除当前背景主题">删除</button>
             </div>
+            <div class="field-hint">选择图片后可拖动、缩放裁剪并命名保存为背景主题；选中的主题会立即应用，可随时切换或删除。</div>
           </div>
           <div class="field">
             <label class="check"><input type="checkbox" id="set-taskbar" /> 在任务栏显示当前歌词</label>

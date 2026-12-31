@@ -588,6 +588,17 @@ html[data-theme="light"] .toast.err { background: #fdecec; border-color: #f3b7b7
   overflow: hidden;
 }
 .dialog-wide { width: 580px; }
+#bg-crop-modal { z-index: 265; }
+.dialog.bg-crop-dialog { width: 720px; max-width: 94vw; }
+.bg-crop-stage {
+  position: relative; margin: 0 auto; overflow: hidden; border-radius: 10px;
+  background: #111; cursor: grab; touch-action: none; user-select: none; flex: none;
+}
+.bg-crop-stage.dragging { cursor: grabbing; }
+.bg-crop-stage img {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  max-width: none; pointer-events: none; -webkit-user-drag: none;
+}
 .dialog-head { display: flex; gap: 11px; padding: 18px 18px 0; }
 .dialog-ico {
   width: 32px; height: 32px; border-radius: 10px; flex: none;
@@ -783,7 +794,10 @@ body[data-bg="photo"]::before {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: url("/api/backdrop") center / cover no-repeat;
+  background-image: var(--bg-image, url("/api/backdrop"));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 body[data-bg="photo"]::after {
   content: "";
