@@ -1496,7 +1496,7 @@ select.daze-native { display: none !important; }
 .titlebar {
   position: fixed; top: 0; left: 0; right: 0; height: 54px;
   z-index: 80;
-  padding: 12px 6px 0 22px;
+  padding: 12px 6px 0 0;
   background: transparent !important;
   border-bottom: none !important;
   box-shadow: none !important;
@@ -1511,6 +1511,8 @@ body.mode-editor .main { padding-top: 58px; }
 body.now-mode .main { padding-top: 58px; }
 /* 顶栏只保留音符与字标，不再显示「曲库」提示与分隔线 */
 .tb-sep, .tb-hint { display: none !important; }
+/* 品牌锁定组合在左侧栏宽内水平居中 */
+.tb-left { width: 240px; flex: none; justify-content: center; }
 
 /* ================= TingMuni 新 Logo 与品牌名 ================= */
 .tb-logo { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; display: inline-flex; flex: none; }
