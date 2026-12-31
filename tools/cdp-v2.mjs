@@ -155,6 +155,10 @@ async function main() {
     const editorOverlay = document.querySelector('#editor-modal');
     const editorAbove = !editorOverlay.closest('.app')
       && Number(getComputedStyle(editorOverlay).zIndex) > Number(getComputedStyle(modal).zIndex);
+    const underlyingBefore = !document.querySelector('#view-list').classList.contains('hidden');
+    showView('editor');
+    const underlyingAfter = !document.querySelector('#view-list').classList.contains('hidden');
+    showView('list');
     document.querySelector('#btn-close-add').click();
     await wait(200);
     const closed = modal.classList.contains('hidden');
@@ -166,11 +170,11 @@ async function main() {
     await wait(200);
     modal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     const backdropClosed = modal.classList.contains('hidden');
-    return { shown, blocked, focus, w: Math.round(r.width), h: Math.round(r.height), closed, escClosed, backdropClosed, editorAbove };
+    return { shown, blocked, focus, w: Math.round(r.width), h: Math.round(r.height), closed, escClosed, backdropClosed, editorAbove, underlyingKept: underlyingBefore && underlyingAfter };
   })()`);
   check(
     '新增歌曲模态',
-    addModal.shown && addModal.blocked && addModal.closed && addModal.escClosed && addModal.backdropClosed && addModal.editorAbove,
+    addModal.shown && addModal.blocked && addModal.closed && addModal.escClosed && addModal.backdropClosed && addModal.editorAbove && addModal.underlyingKept,
     `${addModal.w}×${addModal.h} / 焦点 ${addModal.focus}`,
   );
 

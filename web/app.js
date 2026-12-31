@@ -2824,9 +2824,12 @@ function showView(name) {
   const listView = $('#view-list');
   const nowView = $('#view-now');
   editorView.classList.toggle('hidden', name !== 'editor');
-  listView.classList.toggle('hidden', name !== 'list');
-  nowView.classList.toggle('hidden', name !== 'now');
-  document.body.classList.toggle('now-mode', name === 'now');
+  // 主窗口里编辑器是弹窗，打开时不要隐藏底下的曲库/歌词页
+  if (WINDOW_MODE !== 'library' || name !== 'editor') {
+    listView.classList.toggle('hidden', name !== 'list');
+    nowView.classList.toggle('hidden', name !== 'now');
+    document.body.classList.toggle('now-mode', name === 'now');
+  }
   const hint = $('#tb-hint');
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
 }
@@ -2840,7 +2843,8 @@ function closeEditorModal() {
     edAudio.pause();
   } catch {}
   if (WINDOW_MODE === 'library') {
-    showView('list');
+    // 底层列表/歌词页在打开编辑弹窗时没有被隐藏，这里只在确实为空时兜底恢复
+    if ($('#view-list').classList.contains('hidden') && $('#view-now').classList.contains('hidden')) showView('list');
   } else if (sourceMode !== 'search') {
     $('#editor-empty')?.classList.remove('hidden');
   }
