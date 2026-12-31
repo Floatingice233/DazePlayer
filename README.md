@@ -11,6 +11,8 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitH
 - **绿色版**：解压后直接运行 `TingMuni.exe`；升级时替换程序文件即可，`data\`、`media\`、`backdrops\`、`config.json` 等用户数据保留。
 - **从绿色版迁到安装版**：把绿色版里的 `data\`、`media\`、`downloads\`、`backdrops\`、`backdrops.json`、`backdrop.*`、`config.json` 复制到安装目录；如果用了本地歌词识别，再把 `asr-venv\`、`asr-wheels\`、`asr-cache\` 一起复制过去。
 
+> 截图使用演示曲目和示例下载路径，不包含个人数据。
+
 ![深色主题](tools/shot-dark.png)
 
 ---
@@ -125,9 +127,9 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitH
 
 设置页分成五栏：通用 / 外观 / 音源与音质 / 歌词与识别 / 关于，右上角可以直接打开配置文件。
 
-![设置](tools/shot-dialog-settings.png)
+![设置 → 通用](tools/shot-dialog-settings.png)
 
-![外观](tools/shot-dialog-settings-appearance.png)
+![外观 → 任务栏歌词设置](tools/shot-dialog-settings-appearance.png)
 
 ### 音质与账号
 
