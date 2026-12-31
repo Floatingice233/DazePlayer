@@ -481,10 +481,39 @@ async function route(req, res) {
       if (body.qqCookie !== undefined) patch.qqCookie = String(body.qqCookie || '').trim();
       if (body.kugouCookie !== undefined) patch.kugouCookie = String(body.kugouCookie || '').trim();
       if (['auto', 'lossless', 'high', 'standard'].includes(body.defaultQuality)) patch.defaultQuality = body.defaultQuality;
-      if (['blue', 'cyan', 'green', 'purple', 'orange', 'pink'].includes(body.themeColor)) patch.themeColor = body.themeColor;
+      let prefsTouched = false;
+      if (['blue', 'cyan', 'green', 'purple', 'orange', 'pink'].includes(body.themeColor)) {
+        patch.themeColor = body.themeColor;
+        prefsTouched = true;
+      }
       if (typeof body.taskbarLyrics === 'boolean') patch.taskbarLyrics = body.taskbarLyrics;
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
+      if (['auto', 'dark', 'light'].includes(body.theme)) {
+        patch.theme = body.theme;
+        prefsTouched = true;
+      }
+      if (['none', 'photo'].includes(body.background)) {
+        patch.background = body.background;
+        prefsTouched = true;
+      }
+      if (body.glass !== undefined && Number.isFinite(Number(body.glass))) {
+        patch.glass = Math.max(0, Math.min(100, Number(body.glass)));
+        prefsTouched = true;
+      }
+      if (body.volume !== undefined && Number.isFinite(Number(body.volume))) {
+        patch.volume = Math.max(0, Math.min(1, Number(body.volume)));
+        prefsTouched = true;
+      }
+      if (['sequence', 'loop-all', 'loop-one', 'shuffle'].includes(body.playMode)) {
+        patch.playMode = body.playMode;
+        prefsTouched = true;
+      }
+      if (body.rate !== undefined && Number.isFinite(Number(body.rate))) {
+        patch.rate = Math.max(0.5, Math.min(3, Number(body.rate)));
+        prefsTouched = true;
+      }
+      if (prefsTouched) patch.prefsVersion = 1;
       const cfg = saveConfig(patch);
       json(res, 200, { ok: true, config: { ...cfg, ffmpeg: undefined, ffprobe: undefined } });
       return;

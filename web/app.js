@@ -79,7 +79,10 @@ function resolveTheme(pref) {
 function applyTheme(pref = 'auto', persist = true) {
   const theme = resolveTheme(pref);
   document.documentElement.dataset.theme = theme;
-  if (persist) localStorage.setItem('xj.theme', pref);
+  if (persist) {
+    localStorage.setItem('xj.theme', pref);
+    savePref({ theme: pref });
+  }
   applyAccent(accentColor, false);
   themeColors = readThemeColors();
   const sel = $('#set-theme');
@@ -138,7 +141,10 @@ function applyAccent(colorId, persist = true) {
   root.setProperty('--wave-bar-sel', p.sel);
   root.setProperty('--wave-playhead', p.head);
   root.setProperty('--accent-shadow', p.shadow);
-  if (persist) localStorage.setItem('xj.accent', id);
+  if (persist) {
+    localStorage.setItem('xj.accent', id);
+    savePref({ themeColor: id });
+  }
   document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === id));
   themeColors = readThemeColors();
   if (!$('#editor')?.classList.contains('hidden')) drawWave();
@@ -146,7 +152,6 @@ function applyAccent(colorId, persist = true) {
 
 function setAccent(colorId) {
   applyAccent(colorId);
-  api('/api/config', { method: 'POST', body: { themeColor: colorId } }).catch(() => {});
   window.daze?.theme?.set?.(colorId);
 }
 
@@ -180,6 +185,21 @@ async function api(path, { method = 'GET', body } = {}) {
   }
   if (!res.ok || data.ok === false) throw new Error(data.error || `请求失败（HTTP ${res.status}）`);
   return data;
+}
+
+/** 桌面版把界面偏好写进 config.json，避免本地服务端口变化导致 localStorage 丢失 */
+const USE_CONFIG_PREFS = Boolean(window.daze?.desktop);
+let prefQueue = {};
+let prefTimer = 0;
+function savePref(patch) {
+  if (!USE_CONFIG_PREFS) return;
+  Object.assign(prefQueue, patch);
+  clearTimeout(prefTimer);
+  prefTimer = setTimeout(() => {
+    const body = prefQueue;
+    prefQueue = {};
+    api('/api/config', { method: 'POST', body }).catch(() => {});
+  }, 300);
 }
 
 function fmt(sec, withTenth = false) {
@@ -1115,7 +1135,7 @@ function paintRange(input) {
   input.style.setProperty('--fill', `${Math.max(0, Math.min(100, pct))}%`);
 }
 
-function setVolume(v) {
+function setVolume(v, persist = true) {
   state.volume = Math.max(0, Math.min(1, Number(v) || 0));
   edAudio.volume = state.volume;
   libAudio.volume = state.volume;
@@ -1125,6 +1145,7 @@ function setVolume(v) {
     paintRange(slider);
   }
   localStorage.setItem('xj.volume', String(state.volume));
+  if (persist) savePref({ volume: state.volume });
   const ico = $('#vol-ico');
   if (ico) ico.innerHTML = window.iconHtml(state.volume === 0 ? 'volumeMute' : state.volume < 0.5 ? 'volumeLow' : 'volume');
 }
@@ -1564,11 +1585,12 @@ function updatePlaybarLike() {
   btn.classList.toggle('on', Boolean(t?.favorite));
 }
 
-function applyMode() {
+function applyMode(persist = true) {
   const m = MODES.find((x) => x.id === state.mode) || MODES[1];
   setIcon('#pb-mode', m.icon);
   $('#pb-mode').title = `播放模式：${m.label}（点击切换）`;
   localStorage.setItem('xj.mode', state.mode);
+  if (persist) savePref({ playMode: state.mode });
 }
 
 /* ---------------- 正在播放 / 歌词 ---------------- */
@@ -2951,16 +2973,17 @@ function closeEditorModal() {
 
 /* ---------------- 界面背景 ---------------- */
 
-function applyBg(mode = 'none') {
+function applyBg(mode = 'none', persist = true) {
   const usePhoto = mode === 'photo';
   document.body.dataset.bg = usePhoto ? 'photo' : 'none';
   localStorage.setItem('xj.bg', usePhoto ? 'photo' : 'none');
+  if (persist) savePref({ background: usePhoto ? 'photo' : 'none' });
   const sel = $('#set-bg');
   if (sel) sel.value = usePhoto ? 'photo' : 'none';
 }
 
 /** 亚克力强度：0 = 几乎实心，100 = 最通透 */
-function applyGlass(value) {
+function applyGlass(value, persist = true) {
   const pct = Math.max(0, Math.min(100, Number(value) || 0));
   const s = pct / 100;
   const root = document.documentElement;
@@ -2968,6 +2991,7 @@ function applyGlass(value) {
   root.style.setProperty('--glass-alpha', `${Math.round(94 - s * 64)}%`);
   root.style.setProperty('--glass-alpha-photo', `${Math.round(88 - s * 64)}%`);
   localStorage.setItem('xj.glass', String(Math.round(pct)));
+  if (persist) savePref({ glass: Math.round(pct) });
   const range = $('#set-glass');
   if (range) {
     range.value = String(Math.round(pct));
@@ -3110,6 +3134,12 @@ async function saveSettings() {
         kugouCookie: $('#set-kugou-cookie').value.trim(),
         defaultQuality: $('#set-quality').value,
         themeColor: accentColor,
+        theme: $('#set-theme').value,
+        background: $('#set-bg').value,
+        glass: Number($('#set-glass').value),
+        volume: state.volume,
+        playMode: state.mode,
+        rate: state.rate,
         asrModel: $('#set-asrmodel').value,
         closeToTray: $('#set-closetray').value !== 'quit',
         taskbarLyrics: $('#set-taskbar').checked,
@@ -3615,6 +3645,7 @@ function bindEvents() {
     edAudio.playbackRate = state.rate;
     libAudio.playbackRate = state.rate;
     localStorage.setItem('xj.rate', String(state.rate));
+    savePref({ rate: state.rate });
   });
 
   $('#btn-upload').addEventListener('click', async () => {
@@ -3788,11 +3819,11 @@ async function boot() {
   if (window.hydrateIcons) window.hydrateIcons();
   enhanceSelects();
   setInterval(() => syncSelects(), 600);
-  applyMode();
+  applyMode(false);
   applyTheme(localStorage.getItem('xj.theme') || 'auto', false);
   applyAccent(localStorage.getItem('xj.accent') || 'blue', false);
-  applyBg(localStorage.getItem('xj.bg') || 'none');
-  applyGlass(localStorage.getItem('xj.glass') ?? 60);
+  applyBg(localStorage.getItem('xj.bg') || 'none', false);
+  applyGlass(localStorage.getItem('xj.glass') ?? 60, false);
   // 听歌时长：每 5 秒把实际播放的秒数记到统计里
   if (WINDOW_MODE === 'library') {
     setInterval(() => {
@@ -3800,16 +3831,68 @@ async function boot() {
       else lastListenTick = 0;
     }, 5000);
   }
-  // 本地没有记录时，以配置文件里的主题色为准（老版本用户从 config 读）
+  // 桌面版以 config.json 为准（本地服务端口可能变化，localStorage 会按端口隔离）
   api('/api/config')
     .then(({ config }) => {
       state.config = { ...state.config, ...config };
-      if (!localStorage.getItem('xj.accent') && config.themeColor) applyAccent(config.themeColor, false);
+      if (USE_CONFIG_PREFS) {
+        const migrate = !config.prefsVersion;
+        const prefs = migrate
+          ? {
+              theme: localStorage.getItem('xj.theme') || 'auto',
+              themeColor: localStorage.getItem('xj.accent') || config.themeColor || 'blue',
+              background: localStorage.getItem('xj.bg') || 'none',
+              glass: Number(localStorage.getItem('xj.glass') ?? 60),
+              volume: Number(localStorage.getItem('xj.volume') ?? 0.9),
+              playMode: localStorage.getItem('xj.mode') || 'loop-all',
+              rate: Number(localStorage.getItem('xj.rate') || 1),
+            }
+          : {
+              theme: config.theme || 'auto',
+              themeColor: config.themeColor || 'blue',
+              background: config.background || 'none',
+              glass: config.glass ?? 60,
+              volume: config.volume ?? 0.9,
+              playMode: config.playMode || 'loop-all',
+              rate: Number(config.rate) || 1,
+            };
+        applyTheme(prefs.theme, false);
+        applyAccent(prefs.themeColor, false);
+        applyBg(prefs.background, false);
+        applyGlass(prefs.glass, false);
+        setVolume(prefs.volume, false);
+        state.mode = prefs.playMode;
+        applyMode(false);
+        state.rate = prefs.rate;
+        edAudio.playbackRate = state.rate;
+        libAudio.playbackRate = state.rate;
+        $('#rate').value = String(state.rate);
+        localStorage.setItem('xj.theme', prefs.theme);
+        localStorage.setItem('xj.accent', prefs.themeColor);
+        localStorage.setItem('xj.bg', prefs.background);
+        localStorage.setItem('xj.glass', String(prefs.glass));
+        localStorage.setItem('xj.volume', String(prefs.volume));
+        localStorage.setItem('xj.mode', prefs.playMode);
+        localStorage.setItem('xj.rate', String(prefs.rate));
+        if (migrate) {
+          savePref({
+            theme: prefs.theme,
+            themeColor: prefs.themeColor,
+            background: prefs.background,
+            glass: prefs.glass,
+            volume: prefs.volume,
+            playMode: prefs.playMode,
+            rate: prefs.rate,
+          });
+        }
+      } else if (!localStorage.getItem('xj.accent') && config.themeColor) {
+        applyAccent(config.themeColor, false);
+      }
       if (config.taskbarLyrics) window.daze?.taskbar?.set?.(true);
       pushTaskbarLyric();
     })
     .catch(() => {});
-  setVolume(state.volume);
+  setVolume(state.volume, false);
   edAudio.playbackRate = state.rate;
   libAudio.playbackRate = state.rate;
   $('#rate').value = String(state.rate);
