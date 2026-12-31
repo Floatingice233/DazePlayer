@@ -10,13 +10,15 @@ const btnPlay = document.getElementById('btn-play');
 const btnNext = document.getElementById('btn-next');
 const btnLike = document.getElementById('btn-like');
 
-const RUN_GAP = 72;
+const RUN_GAP = 48;
 const SCROLL_SPEED = 48; // 像素 / 秒
 
 let lastText = null;
 let charCount = 0;
 let lastProgress = 1;
 let layoutRaf = 0;
+let currentScale = 1.5;
+let lastScale = 1.5;
 
 function clamp01(n) {
   return Math.max(0, Math.min(1, Number(n) || 0));
@@ -58,7 +60,7 @@ function layout() {
   const viewWidth = viewport.clientWidth;
   const textWidth = run1.getBoundingClientRect().width;
   if (!viewWidth || !textWidth || textWidth <= viewWidth + 1) return;
-  const shift = textWidth + RUN_GAP;
+  const shift = textWidth + RUN_GAP * currentScale;
   const duration = Math.max(4, shift / SCROLL_SPEED);
   line.style.setProperty('--shift', `${shift.toFixed(1)}px`);
   line.style.setProperty('--dur', `${duration.toFixed(2)}s`);
@@ -102,9 +104,16 @@ window.daze?.taskbar?.onLyric?.((data) => {
   const theme = data?.theme === 'light' ? 'light' : 'dark';
   const playing = Boolean(data?.playing);
   const favorite = Boolean(data?.favorite);
+  const scale = Math.max(0.8, Math.min(2, Number(data?.scale) || 1.5));
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.playing = playing ? 'true' : 'false';
   document.documentElement.dataset.favorite = favorite ? 'true' : 'false';
+  if (scale !== lastScale) {
+    lastScale = scale;
+    currentScale = scale;
+    document.documentElement.style.setProperty('--tb-scale', String(scale));
+    scheduleLayout();
+  }
   btnPlay.title = playing ? '暂停' : '播放';
   btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
   btnLike.title = favorite ? '取消喜欢' : '添加到我喜欢';

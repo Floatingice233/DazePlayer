@@ -489,7 +489,11 @@ async function route(req, res) {
       }
       if (typeof body.taskbarLyrics === 'boolean') patch.taskbarLyrics = body.taskbarLyrics;
       if (body.taskbarLyricWidth !== undefined && Number.isFinite(Number(body.taskbarLyricWidth))) {
-        patch.taskbarLyricWidth = Math.max(180, Math.min(760, Math.round(Number(body.taskbarLyricWidth))));
+        patch.taskbarLyricWidth = Math.max(260, Math.min(760, Math.round(Number(body.taskbarLyricWidth))));
+        prefsTouched = true;
+      }
+      if (body.taskbarLyricScale !== undefined && Number.isFinite(Number(body.taskbarLyricScale))) {
+        patch.taskbarLyricScale = Math.max(0.8, Math.min(2, Math.round(Number(body.taskbarLyricScale) * 100) / 100));
         prefsTouched = true;
       }
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;

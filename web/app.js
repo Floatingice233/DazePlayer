@@ -3394,6 +3394,21 @@ function setupTitlebar() {
 
 /* ---------------- 设置 ---------------- */
 
+function updateTaskbarPreview() {
+  const widthEl = $('#set-taskbar-width');
+  const scaleEl = $('#set-taskbar-scale');
+  if (!widthEl || !scaleEl) return;
+  const width = Math.max(260, Math.min(760, Number(widthEl.value) || 380));
+  const scale = Math.max(0.8, Math.min(2, Number(scaleEl.value) || 1.5));
+  paintRange(widthEl);
+  paintRange(scaleEl);
+  const range = $('#tb-preview-range');
+  if (range) {
+    range.style.width = `${(width / 760) * 100}%`;
+    range.style.setProperty('--tb-preview-scale', String(scale));
+  }
+}
+
 async function openSettings() {
   const cfg = (await api('/api/config')).config;
   $('#set-dir').value = cfg.downloadDir || '';
@@ -3407,9 +3422,13 @@ async function openSettings() {
   $('#set-asrmodel').value = cfg.asrModel || 'base';
   $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
   $('#set-taskbar').checked = cfg.taskbarLyrics === true;
-  const tbw = Math.max(180, Math.min(760, Number(cfg.taskbarLyricWidth) || 380));
+  const tbw = Math.max(260, Math.min(760, Number(cfg.taskbarLyricWidth) || 380));
   $('#set-taskbar-width').value = String(tbw);
   $('#set-taskbar-width-val').textContent = `${tbw}px`;
+  const tbs = Math.max(0.8, Math.min(2, Number(cfg.taskbarLyricScale) || 1.5));
+  $('#set-taskbar-scale').value = String(tbs);
+  $('#set-taskbar-scale-val').textContent = `${Math.round(tbs * 100)}%`;
+  updateTaskbarPreview();
   $('#set-theme').value = localStorage.getItem('xj.theme') || 'auto';
   applyAccent(localStorage.getItem('xj.accent') || cfg.themeColor || 'blue', false);
   const health = await api('/api/health');
@@ -3455,6 +3474,7 @@ async function saveSettings() {
         closeToTray: $('#set-closetray').value !== 'quit',
         taskbarLyrics: $('#set-taskbar').checked,
         taskbarLyricWidth: Number($('#set-taskbar-width').value),
+        taskbarLyricScale: Number($('#set-taskbar-scale').value),
       },
     });
     state.config = { ...state.config, ...config };
@@ -3462,6 +3482,7 @@ async function saveSettings() {
     applyAccent(accentColor);
     window.daze?.taskbar?.set?.($('#set-taskbar').checked);
     window.daze?.taskbar?.setWidth?.(Number($('#set-taskbar-width').value));
+    window.daze?.taskbar?.setScale?.(Number($('#set-taskbar-scale').value));
     $('#settings-modal').classList.add('hidden');
     toast('设置已保存');
   } catch (e) {
@@ -4052,10 +4073,18 @@ function bindEvents() {
   $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
   $('#set-glass').addEventListener('input', (e) => applyGlass(e.target.value));
   $('#set-taskbar-width').addEventListener('input', (e) => {
-    const w = Math.max(180, Math.min(760, Number(e.target.value) || 380));
+    const w = Math.max(260, Math.min(760, Number(e.target.value) || 380));
     $('#set-taskbar-width-val').textContent = `${w}px`;
+    updateTaskbarPreview();
     window.daze?.taskbar?.setWidth?.(w);
     savePref({ taskbarLyricWidth: w });
+  });
+  $('#set-taskbar-scale').addEventListener('input', (e) => {
+    const s = Math.max(0.8, Math.min(2, Number(e.target.value) || 1.5));
+    $('#set-taskbar-scale-val').textContent = `${Math.round(s * 100)}%`;
+    updateTaskbarPreview();
+    window.daze?.taskbar?.setScale?.(s);
+    savePref({ taskbarLyricScale: s });
   });
   $('#quality-select').addEventListener('change', (e) => {
     applyEditorQuality(e.target.value);

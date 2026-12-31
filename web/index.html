@@ -441,9 +441,24 @@
             <div class="field-hint">没有歌词时显示歌名和歌手；窗口缩到托盘时也会继续显示。</div>
           </div>
           <div class="field">
+            <label>任务栏歌词预览</label>
+            <div class="tb-preview-wrap">
+              <div class="tb-preview-range" id="tb-preview-range">
+                <span class="tb-preview-text">未行之路 The Road Not Taken</span>
+                <img class="tb-preview-icon" src="/logo.png" alt="" />
+              </div>
+            </div>
+            <div class="field-hint">灰色矩形表示任务栏歌词的显示范围，右侧贴近任务栏托盘。</div>
+          </div>
+          <div class="field">
             <label for="set-taskbar-width">任务栏歌词长度<span class="field-val" id="set-taskbar-width-val">380px</span></label>
-            <input id="set-taskbar-width" type="range" min="180" max="760" step="10" value="380" />
-            <div class="field-hint">最大显示宽度；超出后会滚动显示完整歌词，实际宽度不超过任务栏可用空隙。</div>
+            <input id="set-taskbar-width" type="range" min="260" max="760" step="10" value="380" />
+            <div class="field-hint">超出后会滚动显示完整歌词；实际宽度不超过任务栏可用空隙。</div>
+          </div>
+          <div class="field">
+            <label for="set-taskbar-scale">任务栏歌词大小<span class="field-val" id="set-taskbar-scale-val">150%</span></label>
+            <input id="set-taskbar-scale" type="range" min="0.8" max="2" step="0.05" value="1.5" />
+            <div class="field-hint">同时缩放歌词字号、控制图标和右侧应用图标；100% 为原始大小。</div>
           </div>
         </section>
 

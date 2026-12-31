@@ -918,6 +918,37 @@ html[data-theme="light"] body[data-bg="photo"] .sidebar {
 .field-val { color: var(--txt-mute); font-size: 11px; margin-left: 6px; }
 #set-glass { width: 100%; accent-color: var(--accent); }
 
+/* 任务栏歌词范围预览 */
+.tb-preview-wrap {
+  position: relative; height: 60px; border-radius: 10px;
+  background: rgba(128, 128, 128, .08);
+  border: 1px dashed var(--line-strong);
+  overflow: hidden;
+}
+.tb-preview-range {
+  --tb-preview-scale: 1.5;
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  height: 48px; max-width: calc(100% - 12px); min-width: 0;
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  padding: 0 8px; box-sizing: border-box;
+  background: rgba(128, 128, 128, .30);
+  border: 1px solid rgba(128, 128, 128, .38);
+  border-radius: 8px; overflow: hidden;
+  transition: width .12s ease;
+}
+.tb-preview-text {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: calc(var(--tb-preview-scale) * 15px);
+  line-height: 1.25; font-weight: 500; color: var(--txt-dim);
+}
+.tb-preview-icon {
+  width: calc(var(--tb-preview-scale) * 16px);
+  height: calc(var(--tb-preview-scale) * 16px);
+  border-radius: calc(var(--tb-preview-scale) * 4px);
+  flex: 0 0 auto; display: block; opacity: .95;
+}
+
 /* ================= 设置页（分栏） ================= */
 .settings-dialog {
   width: 860px; max-width: 94vw; height: 620px; max-height: 88vh;
