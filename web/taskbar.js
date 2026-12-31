@@ -17,10 +17,12 @@ function renderChars(text, progress) {
   }
   const spans = line.querySelectorAll('.tb-char');
   const n = spans.length;
-  const lit = progress === undefined || progress === null
+  const p = progress === undefined || progress === null
     ? n
-    : Math.max(0, Math.min(n, Math.floor(Number(progress) * n + 0.0001)));
-  spans.forEach((span, i) => span.classList.toggle('done', i < lit));
+    : Math.max(0, Math.min(n, Number(progress) * n));
+  spans.forEach((span, i) => {
+    span.style.setProperty('--cp', Math.max(0, Math.min(1, p - i)).toFixed(3));
+  });
 }
 
 window.daze?.taskbar?.onLyric?.((data) => {

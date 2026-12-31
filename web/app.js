@@ -1612,6 +1612,7 @@ function renderNowView() {
     box.appendChild(node);
   });
   highlightLyric(state.lyricIndex, true);
+  if (libAudio.src && !libAudio.paused) startLyricLoop();
 }
 
 async function renderNowQuality(track) {
@@ -1711,7 +1712,7 @@ function lyricProgressAt(track, idx, posInClip) {
   return { line, progress, duration, len };
 }
 
-/** 更新当前句的逐字高亮（只给当前句的字符加 done） */
+/** 更新当前句的逐字填充进度（每个字用 --cp 控制从左到右填满） */
 function updateLyricProgress(posInClip) {
   const box = $('#now-lyrics');
   if (!box) return;
@@ -1720,8 +1721,10 @@ function updateLyricProgress(posInClip) {
   const active = box.querySelectorAll('.lyr-line')[state.lyricIndex];
   if (!active) return;
   const chars = active.querySelectorAll('.lyr-char');
-  const lit = Math.floor(info.progress * chars.length + 0.0001);
-  chars.forEach((c, i) => c.classList.toggle('done', i < lit));
+  const p = info.progress * chars.length;
+  chars.forEach((c, i) => {
+    c.style.setProperty('--cp', Math.max(0, Math.min(1, p - i)).toFixed(3));
+  });
 }
 
 function highlightLyric(index, force = false) {
@@ -1733,7 +1736,6 @@ function highlightLyric(index, force = false) {
   state.lyricIndex = index;
   nodes.forEach((n, i) => {
     n.classList.toggle('active', i === index);
-    if (i !== index) n.querySelectorAll('.lyr-char.done').forEach((c) => c.classList.remove('done'));
   });
   const active = nodes[Math.max(0, index)];
   if (active) {
@@ -1761,6 +1763,37 @@ function pushTaskbarLyric() {
     playing: Boolean(libAudio.src && !libAudio.paused),
     progress: info ? info.progress : 0,
   });
+}
+
+let lyricRaf = 0;
+let lastTaskbarPush = 0;
+
+/** 播放时用 rAF 平滑推进逐字填充，任务栏大约 16fps 同步一次 */
+function startLyricLoop() {
+  if (lyricRaf) return;
+  const step = () => {
+    lyricRaf = 0;
+    if (!libAudio.src || libAudio.paused) return;
+    const t = currentTrack();
+    if (t?.lyrics?.lines?.length) {
+      const pos = Math.max(0, (libAudio.currentTime || 0) - (t.start || 0));
+      const idx = lyricIndexAt(t, pos);
+      if (idx !== state.lyricIndex) highlightLyric(idx);
+      else updateLyricProgress(pos);
+      const now = performance.now();
+      if (now - lastTaskbarPush > 60) {
+        lastTaskbarPush = now;
+        pushTaskbarLyric();
+      }
+    }
+    lyricRaf = requestAnimationFrame(step);
+  };
+  lyricRaf = requestAnimationFrame(step);
+}
+
+function stopLyricLoop() {
+  if (lyricRaf) cancelAnimationFrame(lyricRaf);
+  lyricRaf = 0;
 }
 
 function lyricIndexAt(track, posInClip) {
@@ -3300,14 +3333,17 @@ function bindLibAudio() {
     lastListenTick = performance.now();
     notifyPlayerState();
     pushTaskbarLyric();
+    startLyricLoop();
   });
   libAudio.addEventListener('pause', () => {
+    stopLyricLoop();
     setIcon('#pb-play', 'play');
     flushListenTick(true);
     notifyPlayerState();
     pushTaskbarLyric();
   });
   libAudio.addEventListener('ended', () => {
+    stopLyricLoop();
     setIcon('#pb-play', 'play');
     flushListenTick(true);
     notifyPlayerState();

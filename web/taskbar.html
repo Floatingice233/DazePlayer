@@ -9,19 +9,34 @@
     user-select: none; -webkit-font-smoothing: antialiased;
   }
   #wrap {
-    height: 100%; display: flex; align-items: center; justify-content: center;
-    padding: 0 6px; box-sizing: border-box; opacity: 0; transition: opacity .2s ease;
+    height: 100%; display: flex; align-items: center; justify-content: flex-start;
+    padding: 0 4px 0 2px; box-sizing: border-box; opacity: 0; transition: opacity .2s ease;
   }
   #wrap.show { opacity: 1; }
   #line {
+    --tb-color: #f4f7ff;
+    --tb-dim: rgba(244, 247, 255, .42);
     max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-size: 13px; line-height: 1.2; font-weight: 500; letter-spacing: .2px;
-    color: #f4f7ff; text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
-    padding: 0 2px;
+    color: var(--tb-color);
+    padding: 0 2px; text-align: left;
   }
-  #line .tb-char { opacity: .42; transition: opacity .16s linear; }
-  #line .tb-char.done { opacity: 1; }
-  html[data-theme="light"] #line { color: #1f2430; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
+  #line .tb-char {
+    background: linear-gradient(
+      90deg,
+      var(--tb-color) 0%,
+      var(--tb-color) calc(var(--cp, 0) * 100%),
+      var(--tb-dim) calc(var(--cp, 0) * 100%),
+      var(--tb-dim) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35));
+  }
+  html[data-theme="light"] #line { --tb-color: #1f2430; --tb-dim: rgba(31, 36, 48, .42); }
+  html[data-theme="light"] #line .tb-char { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)); }
 </style>
 </head>
 <body>

@@ -2,6 +2,15 @@ param([string]$TopFile = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
 using System;
+using System.Runtime.InteropServices;
+public class DpiAwareness {
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  public static void Init() { try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {} }
+}
+"@
+[DpiAwareness]::Init()
+Add-Type -TypeDefinition @"
+using System;
 using System.Text;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -12,21 +21,40 @@ public class TbLayout {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hWnd);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  public static long TrayHandle() { return FindWindow("Shell_TrayWnd", null).ToInt64(); }
+  public static double Scale() {
+    IntPtr tray = FindWindow("Shell_TrayWnd", null);
+    if (tray == IntPtr.Zero) return 1.0;
+    uint dpi = GetDpiForWindow(tray);
+    return dpi > 0 ? dpi / 96.0 : 1.0;
+  }
   public static string Get() {
     IntPtr tray = FindWindow("Shell_TrayWnd", null);
     if (tray == IntPtr.Zero) return null;
+    double sc = Scale();
     RECT tr; GetWindowRect(tray, out tr);
+    int tl = (int)Math.Round(tr.Left / sc);
+    int tt = (int)Math.Round(tr.Top / sc);
+    int trr = (int)Math.Round(tr.Right / sc);
+    int tb = (int)Math.Round(tr.Bottom / sc);
     var items = new List<string>();
     EnumChildWindows(tray, (h, l) => {
       if (!IsWindowVisible(h)) return true;
       var cls = new StringBuilder(128); GetClassName(h, cls, 128);
       RECT r; GetWindowRect(h, out r);
       int w = r.Right - r.Left, hgt = r.Bottom - r.Top;
-      if (w > 20 && hgt > 20) items.Add(string.Format("{0}|{1},{2},{3},{4}", cls, r.Left, r.Top, r.Right, r.Bottom));
+      if (w > 20 && hgt > 20) {
+        int l2 = (int)Math.Round(r.Left / sc);
+        int t2 = (int)Math.Round(r.Top / sc);
+        int r2 = (int)Math.Round(r.Right / sc);
+        int b2 = (int)Math.Round(r.Bottom / sc);
+        items.Add(string.Format("{0}|{1},{2},{3},{4}", cls, l2, t2, r2, b2));
+      }
       return true;
     }, IntPtr.Zero);
-    return string.Format("{0},{1},{2},{3};{4}", tr.Left, tr.Top, tr.Right, tr.Bottom, string.Join(";", items));
+    return string.Format("{0},{1},{2},{3};{4}", tl, tt, trr, tb, string.Join(";", items));
   }
 }
 public class TopKeeper {
@@ -47,6 +75,7 @@ public class TopKeeper {
   }
 }
 "@
+try { Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes } catch {}
 try { Add-Type -Path (Join-Path $PSScriptRoot "audio-sessions.cs") } catch {}
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -76,6 +105,28 @@ try {
     } catch {}
     $tb = $null
     try { $tb = [TbLayout]::Get() } catch {}
+    try {
+      $scale = [TbLayout]::Scale()
+      $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr][TbLayout]::TrayHandle())
+      $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+      $parts = @()
+      foreach ($el in $all) {
+        try {
+          $ct = $el.Current.ControlType.ProgrammaticName
+          if ($ct -match "Button|ListItem|TabItem") {
+            $r = $el.Current.BoundingRectangle
+            if ($r.Width -gt 10 -and $r.Height -gt 10) {
+              $l = [int][math]::Round($r.X / $scale)
+              $t = [int][math]::Round($r.Y / $scale)
+              $rr = [int][math]::Round(($r.X + $r.Width) / $scale)
+              $bb = [int][math]::Round(($r.Y + $r.Height) / $scale)
+              $parts += ("UIA_BUTTON|{0},{1},{2},{3}" -f $l, $t, $rr, $bb)
+            }
+          }
+        } catch {}
+      }
+      if ($parts.Count -gt 0 -and $tb) { $tb = $tb + ";" + ($parts -join ";") }
+    } catch {}
     $audio = ""
     try { $audio = [AudioSessions]::GetString() } catch {}
     [pscustomobject]@{ sessions = $sessions; audio = $audio; taskbar = $tb } | ConvertTo-Json -Compress -Depth 4

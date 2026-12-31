@@ -1133,10 +1133,18 @@ body.mode-editor .queue-panel { display: none !important; }
 .now-lyrics .lyr-line.active {
   color: var(--txt-mute); font-size: 26px; font-weight: 700; transform: none;
 }
-.now-lyrics .lyr-char { transition: color .16s linear, text-shadow .16s linear; }
-.now-lyrics .lyr-line.active .lyr-char.done {
-  color: var(--accent);
-  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+.now-lyrics .lyr-line.active .lyr-char {
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) calc(var(--cp, 0) * 100%),
+    var(--txt-mute) calc(var(--cp, 0) * 100%),
+    var(--txt-mute) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 .now-lyrics .lyr-empty { padding-top: 90px; }
 

@@ -390,7 +390,7 @@ function handleTaskbarLayout(raw) {
     taskbarLayoutPendingKey = '';
     taskbarLayoutPending = null;
     if (taskbarWin && !taskbarWin.isDestroyed()) repositionTaskbarWindow();
-  }, 1200);
+  }, 400);
 }
 
 /** 根据任务栏上应用按钮/系统托盘的实际位置，找一块空闲区域放歌词 */
@@ -442,8 +442,9 @@ function taskbarBounds() {
     gaps.sort((a, b) => b.width - a.width);
     if (gaps.length) {
       const g = gaps[0];
-      const margin = Math.min(24, Math.max(8, Math.round(g.width * 0.03)));
-      gap = { x: g.left + margin, width: Math.max(80, g.width - margin * 2) };
+      const marginLeft = Math.min(16, Math.max(6, Math.round(g.width * 0.015)));
+      const marginRight = Math.min(24, Math.max(10, Math.round(g.width * 0.025)));
+      gap = { x: g.left + marginLeft, width: Math.max(80, g.width - marginLeft - marginRight) };
     }
   }
   if (!gap) {
