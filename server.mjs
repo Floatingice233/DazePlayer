@@ -502,6 +502,7 @@ async function route(req, res) {
       }
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
+      if (typeof body.yieldToOtherPlayers === 'boolean') patch.yieldToOtherPlayers = body.yieldToOtherPlayers;
       if (['auto', 'dark', 'light'].includes(body.theme)) {
         patch.theme = body.theme;
         prefsTouched = true;

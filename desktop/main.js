@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
+const { classifyMediaSessions } = require('./yield.js');
 
 // 某些终端环境会带 ELECTRON_RUN_AS_NODE=1，那会让 Electron 退化成纯 Node，界面起不来。
 // 检测到这种情况就清掉标记、重新拉起自己（XJ_RELAUNCHED 防死循环）。
@@ -86,6 +87,7 @@ let externalMediaSm = false;
 let externalMediaAudio = false;
 let externalMediaRaw = false;
 let externalMediaTimer = null;
+let yieldEnabled = true;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -608,20 +610,6 @@ function createTaskbarWindow() {
 
 /* ---------------- 其他播放器让路（Windows 媒体会话 SMTC） ---------------- */
 
-function isOwnMediaApp(appId) {
-  return /tingmuni/i.test(String(appId || ''));
-}
-
-function isOwnAudioName(name) {
-  return /^(tingmuni|electron)$/i.test(String(name || ''));
-}
-
-const NOTIFY_ONLY_APPS = new Set([
-  'wechat', 'weixin', 'wechatappex', 'wechatapp', 'wecom', 'wxwork',
-  'qq', 'tim', 'dingtalk', 'feishu', 'lark', 'telegram', 'discord',
-  'slack', 'ms-teams', 'teams', 'skype',
-]);
-
 function broadcastToWindows(channel, payload) {
   for (const w of [win, editorWin]) {
     if (w && !w.isDestroyed()) {
@@ -632,20 +620,26 @@ function broadcastToWindows(channel, payload) {
   }
 }
 
-function handleMediaSessions(sessions, audioRaw) {
-  const list = Array.isArray(sessions) ? sessions : [];
-  const externalSm = list.some((s) => !isOwnMediaApp(s?.app) && String(s?.status || '') === 'Playing');
-  let externalAudio = false;
-  if (typeof audioRaw === 'string' && audioRaw) {
-    for (const part of audioRaw.split(';')) {
-      const [name, , state, kind] = part.split('|');
-      const lower = String(name || '').toLowerCase();
-      if (state === '1' && kind !== 'sys' && !isOwnAudioName(name) && !NOTIFY_ONLY_APPS.has(lower)) {
-        externalAudio = true;
-        break;
-      }
-    }
+function resetExternalMedia() {
+  clearTimeout(externalMediaTimer);
+  externalMediaTimer = null;
+  externalMediaRaw = false;
+  externalMediaSm = false;
+  externalMediaAudio = false;
+  if (externalMediaPlaying) {
+    externalMediaPlaying = false;
+    broadcastToWindows('player:external', { playing: false });
   }
+}
+
+function handleMediaSessions(sessions, audioRaw) {
+  if (!yieldEnabled) {
+    resetExternalMedia();
+    return;
+  }
+  const info = classifyMediaSessions(sessions, audioRaw);
+  const externalSm = Boolean(info.externalSm);
+  const externalAudio = Boolean(info.externalAudio);
   if (externalSm === externalMediaSm && externalAudio === externalMediaAudio) return;
   externalMediaSm = externalSm;
   externalMediaAudio = externalAudio;
@@ -656,10 +650,18 @@ function handleMediaSessions(sessions, audioRaw) {
   externalMediaTimer = null;
   if (external) {
     // 持续播放 1.5 秒才算真正的播放器，忽略提示音等短音频
+    const detail = { smtc: info.smtcApps, audio: info.audioApps };
     externalMediaTimer = setTimeout(() => {
       externalMediaTimer = null;
       if (!externalMediaRaw || externalMediaPlaying) return;
       externalMediaPlaying = true;
+      try {
+        fs.mkdirSync(path.join(userDirPath, 'data'), { recursive: true });
+        fs.appendFileSync(
+          path.join(userDirPath, 'data', 'yield.log'),
+          `${JSON.stringify({ at: new Date().toISOString(), ...detail, externalSm, externalAudio })}\n`,
+        );
+      } catch {}
       broadcastToWindows('player:external', { playing: true });
     }, 1500);
   } else if (externalMediaPlaying) {
@@ -927,6 +929,11 @@ function setupIpc() {
     }
   });
   ipcMain.handle('player:external-state', () => ({ playing: externalMediaPlaying }));
+  ipcMain.handle('yield:set-enabled', (_evt, enabled) => {
+    yieldEnabled = Boolean(enabled);
+    if (!yieldEnabled) resetExternalMedia();
+    return { ok: true, enabled: yieldEnabled };
+  });
 
   // 选本地文件：直接用系统文件框拿绝对路径，不复制副本
   ipcMain.handle('dialog:pick-file', async () => {
@@ -1046,6 +1053,7 @@ if (!gotLock) {
       setupIpc();
       createWindow(url);
       setupTray();
+      yieldEnabled = readSetting('yieldToOtherPlayers', true) !== false;
       startMediaWatch();
       taskbarWidth = clampTaskbarWidth(readSetting('taskbarLyricWidth', TASKBAR_DEFAULT_WIDTH));
       taskbarFontScale = clampTaskbarFontScale(readSetting('taskbarLyricFontScale', TASKBAR_DEFAULT_FONT_SCALE));

@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld('daze', {
     },
     getExternalState: () => ipcRenderer.invoke('player:external-state'),
   },
+  yield: {
+    setEnabled: (enabled) => ipcRenderer.invoke('yield:set-enabled', enabled),
+  },
   dialog: {
     pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
     pathForFile: (file) => {
