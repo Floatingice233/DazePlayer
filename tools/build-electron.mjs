@@ -13,6 +13,12 @@ import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = process.env.ELECTRON_VERSION || '33.2.1';
+const APP_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
+const APP_VERSION4 = (() => {
+  const parts = String(APP_VERSION).split('.');
+  while (parts.length < 4) parts.push('0');
+  return parts.slice(0, 4).join('.');
+})();
 const ZIP_NAME = `electron-v${VERSION}-win32-x64.zip`;
 const ZIP_URL = `https://registry.npmmirror.com/-/binary/electron/v${VERSION}/${ZIP_NAME}`;
 const CACHE = path.join(ROOT, 'tools', '.cache', ZIP_NAME);
@@ -140,8 +146,8 @@ async function main() {
         '--set-version-string', 'ProductName', 'TingMuni',
         '--set-version-string', 'FileDescription', 'TingMuni（Daze）· 音乐切片',
         '--set-version-string', 'CompanyName', 'Daze',
-        '--set-file-version', '0.1.0',
-        '--set-product-version', '0.1.0',
+        '--set-file-version', APP_VERSION4,
+        '--set-product-version', APP_VERSION,
       ]);
     } catch (e) {
       log(`  ⚠ 图标写入失败（不影响运行）：${e.message}`);
@@ -152,7 +158,7 @@ async function main() {
   fs.writeFileSync(
     path.join(OUT, '使用说明.txt'),
     [
-      'TingMuni（Daze）· 绿色版',
+      `TingMuni（Daze）v${APP_VERSION} · 绿色版`,
       '',
       '双击「TingMuni.exe」即可启动，不需要安装、不需要管理员权限。',
       '',
@@ -162,6 +168,7 @@ async function main() {
       '· 想卸载：直接删掉整个文件夹。',
       '',
       `Electron 运行时版本：v${VERSION}`,
+      `应用版本：v${APP_VERSION}`,
     ].join('\r\n'),
     'utf8',
   );

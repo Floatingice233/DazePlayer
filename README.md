@@ -2,7 +2,13 @@
 
 把一段视频（或音频）里的任意片段，剪成一首属于你自己的歌 —— **在线直接听，或剪切下载到本地**，还能配歌词、换封面。
 
-Windows 桌面应用，免安装绿色版：解压后双击 `TingMuni.exe` 即可运行。
+Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHub Releases 下载 `TingMuni-Setup-1.0.0.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。
+
+## 安装与更新
+
+- **安装版**：运行 `TingMuni-Setup-<版本>.exe`，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\TingMuni`，创建桌面和开始菜单快捷方式；卸载在 Windows「设置 → 应用」里进行，卸载会保留曲库、下载、背景主题等用户数据。
+- **检查更新**：设置 → 关于 → 检查更新，会读取 GitHub Releases 的最新版本，下载并校验安装包后启动安装；升级不会删除用户数据。
+- **绿色版**：解压后直接运行 `TingMuni.exe`；升级时替换程序文件即可，`data\`、`media\`、`backdrops\`、`config.json` 等用户数据保留。
 
 ![深色主题](tools/shot-dark.png)
 
@@ -139,10 +145,16 @@ Windows 桌面应用，免安装绿色版：解压后双击 `TingMuni.exe` 即�
 npm run dev      :: 只起后端，浏览器打开 http://127.0.0.1:8787 调界面
 npm test         :: 用无头 Chrome 把界面流程跑一遍（需要 Chrome 或 Edge）
 npm run build    :: 打包绿色版到 dist\TingMuni\TingMuni.exe
+npm run installer :: 打包安装版到 dist\TingMuni-Setup-<版本>.exe
+npm run release   :: 构建、打标签并发布 GitHub Release（需要 GH_TOKEN / GITHUB_TOKEN）
 npm run icon     :: 重新生成应用图标（需要 Python + Pillow）
 ```
 
 `npm run build` 不需要装任何 npm 依赖：脚本会从镜像下载官方 Electron 运行时（首次约 110MB，缓存在 `tools/.cache`），解压后把 `server.mjs` / `lib` / `web` / `desktop` 放进 `resources/app`，再重命名 exe。
+
+安装包使用 Inno Setup 6 编译；需要把 `ISCC.exe` 放进 `tools/.cache/inno/`，或设置环境变量 `ISCC`，脚本会读取 `package.json` 的版本号并生成 `dist\TingMuni-Setup-<版本>.exe` 和对应的 `.sha256`。
+
+发布新版本时：先把 `package.json` 的 `version` 改好，运行 `node tools/build-installer.mjs`，提交后打 `v<版本>` 标签并推送；然后在 GitHub 创建 Release，上传 `dist\TingMuni-Setup-<版本>.exe` 和 `.sha256`。应用里的「检查更新」会自动读取最新 Release。
 
 ### 目录结构
 

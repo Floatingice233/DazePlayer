@@ -10,6 +10,7 @@
 const { app, BrowserWindow, shell, Menu, ipcMain, Tray, nativeImage, dialog, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const net = require('node:net');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
@@ -55,6 +56,7 @@ const TASKBAR_DEFAULT_ICON_SCALE = 1.15;
 const TASKBAR_MIN_ICON_SCALE = 0.7;
 const TASKBAR_MAX_ICON_SCALE = 1.3;
 let taskbarIconScale = TASKBAR_DEFAULT_ICON_SCALE;
+const UPDATE_REPO = 'Floatingice233/DazePlayer';
 function clampTaskbarWidth(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return TASKBAR_DEFAULT_WIDTH;
@@ -890,6 +892,90 @@ async function smokeCheck() {
 }
 
 /** 只注册窗口控制相关的 IPC */
+function compareVersions(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+async function checkForUpdate() {
+  const current = app.getVersion();
+  const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
+    headers: { 'user-agent': `TingMuni/${current}`, accept: 'application/vnd.github+json' },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (res.status === 404) {
+    return { ok: true, current, latest: current, hasUpdate: false, releaseUrl: `https://github.com/${UPDATE_REPO}/releases` };
+  }
+  if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+  const data = await res.json();
+  const latest = String(data.tag_name || data.name || '').replace(/^v/i, '');
+  if (!latest) throw new Error('最新版本信息不完整');
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const installer =
+    assets.find((a) => /^TingMuni-Setup-.*\.exe$/i.test(a.name || '')) || assets.find((a) => /\.exe$/i.test(a.name || ''));
+  const checksum = assets.find((a) => /\.sha256$/i.test(a.name || ''));
+  return {
+    ok: true,
+    current,
+    latest,
+    hasUpdate: compareVersions(latest, current) > 0,
+    releaseUrl: data.html_url || '',
+    notes: String(data.body || ''),
+    publishedAt: data.published_at || '',
+    assetUrl: installer?.browser_download_url || '',
+    assetName: installer?.name || '',
+    checksumUrl: checksum?.browser_download_url || '',
+  };
+}
+
+async function downloadAndRunUpdate(info) {
+  if (!info || !info.assetUrl) throw new Error('没有可下载的安装包');
+  let assetUrl;
+  try {
+    assetUrl = new URL(info.assetUrl);
+  } catch {
+    throw new Error('下载地址无效');
+  }
+  if (assetUrl.protocol !== 'https:' || !['github.com', 'objects.githubusercontent.com', 'github-releases.githubusercontent.com'].includes(assetUrl.hostname)) {
+    throw new Error('下载地址不是 GitHub Releases');
+  }
+  const name = path.basename(String(info.assetName || 'TingMuni-Setup.exe')).replace(/[^\w.\-]/g, '_');
+  const dir = path.join(userDirPath, 'downloads', 'updates');
+  fs.mkdirSync(dir, { recursive: true });
+  const dest = path.join(dir, name);
+  const res = await fetch(assetUrl, {
+    headers: { 'user-agent': `TingMuni/${app.getVersion()}` },
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) throw new Error(`下载失败 HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (info.checksumUrl) {
+    const cr = await fetch(info.checksumUrl, {
+      headers: { 'user-agent': `TingMuni/${app.getVersion()}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!cr.ok) throw new Error(`校验文件下载失败 HTTP ${cr.status}`);
+    const text = await cr.text();
+    const expected = (text.trim().split(/\s+/)[0] || '').toLowerCase();
+    const actual = crypto.createHash('sha256').update(buf).digest('hex');
+    if (!/^[0-9a-f]{64}$/.test(expected) || expected !== actual) throw new Error('安装包校验失败，请重试');
+  }
+  fs.writeFileSync(dest, buf);
+  const child = spawn(dest, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FORCECLOSEAPPLICATIONS'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: false,
+  });
+  child.unref();
+  setTimeout(() => app.quit(), 800);
+  return { ok: true, path: dest, name };
+}
+
 function setupIpc() {
   // 所有窗口控制都按「发起请求的那个窗口」来，否则编辑窗口的按钮会操作主窗口
   const winOf = (evt) => BrowserWindow.fromWebContents(evt.sender);
@@ -933,6 +1019,20 @@ function setupIpc() {
     yieldEnabled = Boolean(enabled);
     if (!yieldEnabled) resetExternalMedia();
     return { ok: true, enabled: yieldEnabled };
+  });
+  ipcMain.handle('update:check', async () => {
+    try {
+      return await checkForUpdate();
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  });
+  ipcMain.handle('update:install', async (_evt, info) => {
+    try {
+      return await downloadAndRunUpdate(info);
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
   });
 
   // 选本地文件：直接用系统文件框拿绝对路径，不复制副本

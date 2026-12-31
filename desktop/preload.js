@@ -35,6 +35,10 @@ contextBridge.exposeInMainWorld('daze', {
   yield: {
     setEnabled: (enabled) => ipcRenderer.invoke('yield:set-enabled', enabled),
   },
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    install: (info) => ipcRenderer.invoke('update:install', info),
+  },
   dialog: {
     pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
     pathForFile: (file) => {

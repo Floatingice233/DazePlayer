@@ -3727,6 +3727,56 @@ function updateTaskbarPreview() {
   if (iconPreview) iconPreview.style.setProperty('--tb-preview-icon-scale', String(icon));
 }
 
+async function checkForUpdates() {
+  const status = $('#update-status');
+  const btn = $('#btn-check-update');
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = '正在检查…';
+  try {
+    const bridge = window.daze?.update;
+    if (!bridge?.check) {
+      if (status) status.textContent = '仅桌面版支持检查更新';
+      return;
+    }
+    const res = await bridge.check();
+    if (!res?.ok) {
+      if (status) status.textContent = res?.error || '检查更新失败';
+      return;
+    }
+    if (!res.hasUpdate) {
+      if (status) status.textContent = `已是最新版本 v${res.current}`;
+      return;
+    }
+    if (status) status.textContent = `发现新版本 v${res.latest}`;
+    const notes = String(res.notes || '').trim().slice(0, 800);
+    const message = `当前版本 v${res.current}，最新版本 v${res.latest}。${notes ? `<br><br>${escapeHtml(notes).replace(/\n/g, '<br>')}` : ''}`;
+    const ok = await openDialog({
+      title: '发现新版本',
+      message,
+      icon: 'info',
+      confirmText: '下载并安装',
+      cancelText: '稍后',
+    });
+    if (!ok) return;
+    if (!res.assetUrl) {
+      if (status) status.textContent = '这个版本没有可下载的安装包';
+      return;
+    }
+    if (status) status.textContent = '正在下载安装包…';
+    const install = await bridge.install(res);
+    if (!install?.ok) {
+      if (status) status.textContent = install?.error || '下载或启动安装失败';
+      return;
+    }
+    if (status) status.textContent = '安装程序已启动，程序即将退出';
+    toast('已开始安装新版本');
+  } catch (e) {
+    if (status) status.textContent = e.message;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function openSettings() {
   const cfg = (await api('/api/config')).config;
   const bgData = await loadBgThemes();
@@ -3762,6 +3812,8 @@ async function openSettings() {
     row.textContent = line;
     env.appendChild(row);
   }
+  const updateStatus = $('#update-status');
+  if (updateStatus) updateStatus.textContent = '';
   switchSettingsTab('general');
   $('#settings-modal').classList.remove('hidden');
 }
@@ -4492,6 +4544,7 @@ function bindEvents() {
     if (e.target.id === 'settings-modal') $('#settings-modal').classList.add('hidden');
   });
   $('#btn-save-settings').addEventListener('click', saveSettings);
+  $('#btn-check-update').addEventListener('click', () => checkForUpdates());
   $('#btn-close-settings').addEventListener('click', () => $('#settings-modal').classList.add('hidden'));
   $('#btn-open-config').addEventListener('click', async () => {
     try {

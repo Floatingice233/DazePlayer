@@ -26,6 +26,14 @@ import {
 } from './lib/backdrops.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
 
+const APP_VERSION = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+})();
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -447,7 +455,7 @@ async function route(req, res) {
     const bins = await resolveBinaries().then((b) => b).catch((e) => ({ error: e.message }));
     json(res, 200, {
       ok: true,
-      version: '1.0.0',
+      version: APP_VERSION,
       ffmpeg: bins,
       asr: asrStatus(),
       downloadDir: cfg.downloadDir,
