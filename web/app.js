@@ -32,6 +32,7 @@ const state = {
   rate: Number(localStorage.getItem('xj.rate')) || 1,
   volume: Number(localStorage.getItem('xj.volume') ?? 0.9),
   lyricIndex: -1,
+  externalPlaying: false,
   ed: {
     source: null,
     meta: null,
@@ -1311,6 +1312,24 @@ function notifyPlayerState() {
     artist: t?.artist || '',
     playing: Boolean(libAudio.src && !libAudio.paused),
   });
+}
+
+/** 其他播放器正在播放时，暂停本地曲库与编辑器试听 */
+function yieldToExternal(forceNotice = false) {
+  let wasPlaying = false;
+  try {
+    if (libAudio.src && !libAudio.paused) {
+      wasPlaying = true;
+      libAudio.pause();
+    }
+  } catch {}
+  try {
+    if (!edAudio.paused) {
+      wasPlaying = true;
+      edAudio.pause();
+    }
+  } catch {}
+  if (wasPlaying || forceNotice) toast('其他播放器正在播放，已暂停');
 }
 
 /* ---------------- 听歌统计 ---------------- */
@@ -3170,6 +3189,12 @@ function bindAudio() {
     requestDraw();
   });
   edAudio.addEventListener('play', () => {
+    if (!libAudio.paused) libAudio.pause();
+    if (state.externalPlaying) {
+      edAudio.pause();
+      yieldToExternal(true);
+      return;
+    }
     setIcon('#btn-play', 'pause');
     $('#btn-play').classList.add('primary');
   });
@@ -3213,6 +3238,12 @@ function bindLibAudio() {
     }
   });
   libAudio.addEventListener('play', () => {
+    if (!edAudio.paused) edAudio.pause();
+    if (state.externalPlaying) {
+      libAudio.pause();
+      yieldToExternal(true);
+      return;
+    }
     setIcon('#pb-play', 'pause');
     listenTrackId = state.activeId;
     lastListenTick = performance.now();
@@ -3640,6 +3671,15 @@ async function boot() {
   bindEvents();
   bindAudio();
   bindLibAudio();
+  window.daze?.player?.onExternalState?.((s) => {
+    state.externalPlaying = Boolean(s?.playing);
+    if (state.externalPlaying) yieldToExternal();
+  });
+  window.daze?.player?.getExternalState?.()
+    .then((s) => {
+      state.externalPlaying = Boolean(s?.playing);
+    })
+    .catch(() => {});
   initWaveEvents();
   setupTitlebar();
   // 托盘菜单发来的指令

@@ -220,6 +220,20 @@ async function main() {
   const play = await evalJs(`({ paused: libAudio.paused, t: libAudio.currentTime, title: document.querySelector('#pb-title').textContent, err: libAudio.error ? libAudio.error.code : 0 })`);
   check('曲库播放', !play.paused && play.t > 0 && !play.err, `${play.title} @${play.t.toFixed(1)}s`);
 
+  // 编辑器试听开始时应暂停曲库播放，避免两路音频同时响
+  const yieldToEditor = await evalJs(`(async () => {
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+    edAudio.src = libAudio.src;
+    edAudio.currentTime = libAudio.currentTime;
+    await edAudio.play().catch(() => {});
+    await wait(500);
+    const edPlaying = !edAudio.paused;
+    const libPaused = libAudio.paused;
+    edAudio.pause();
+    return { edPlaying, libPaused };
+  })()`);
+  check('试听让路', yieldToEditor.edPlaying && yieldToEditor.libPaused);
+
   // 正在播放视图
   await evalJs(`document.querySelector('#pb-cover').click()`);
   await sleep(600);

@@ -5,21 +5,21 @@
 <style>
   html, body {
     margin: 0; height: 100%; background: transparent; overflow: hidden;
-    font-family: "Microsoft YaHei", "Segoe UI", sans-serif; user-select: none;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+    user-select: none; -webkit-font-smoothing: antialiased;
   }
   #wrap {
     height: 100%; display: flex; align-items: center; justify-content: center;
-    padding: 0 8px; box-sizing: border-box; opacity: 0; transition: opacity .25s ease;
+    padding: 0 6px; box-sizing: border-box; opacity: 0; transition: opacity .2s ease;
   }
   #wrap.show { opacity: 1; }
   #line {
     max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    font-size: 13px; line-height: 1.6; color: #fff;
-    background: rgba(16, 18, 26, .72);
-    padding: 3px 14px; border-radius: 999px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
-    backdrop-filter: blur(10px);
+    font-size: 13px; line-height: 1.2; font-weight: 500; letter-spacing: .2px;
+    color: #f4f7ff; text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+    padding: 0 2px;
   }
+  html[data-theme="light"] #line { color: #1f2430; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
 </style>
 </head>
 <body>

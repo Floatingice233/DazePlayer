@@ -12,6 +12,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
 const { pathToFileURL } = require('node:url');
+const { spawn } = require('node:child_process');
 
 // 某些终端环境会带 ELECTRON_RUN_AS_NODE=1，那会让 Electron 退化成纯 Node，界面起不来。
 // 检测到这种情况就清掉标记、重新拉起自己（XJ_RELAUNCHED 防死循环）。
@@ -41,6 +42,11 @@ let editorWin = null;
 let taskbarWin = null;
 let taskbarEnabled = false;
 let taskbarData = { text: '', title: '', playing: false };
+let taskbarTheme = 'dark';
+let taskbarThemeCheckedAt = 0;
+let mediaWatch = null;
+let mediaWatchTimer = null;
+let externalMediaPlaying = false;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -291,6 +297,40 @@ function updateTrayMenu(state = {}) {
 
 /* ---------------- 任务栏歌词 ---------------- */
 
+/** 读取 Windows 任务栏的明暗设置（0 深色 / 1 浅色） */
+function detectTaskbarTheme() {
+  try {
+    const { execFileSync } = require('node:child_process');
+    const out = execFileSync(
+      'reg',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'],
+      { encoding: 'utf8', windowsHide: true, timeout: 1500 },
+    );
+    const m = /SystemUsesLightTheme\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(out);
+    if (m) return parseInt(m[1], 16) === 1 ? 'light' : 'dark';
+  } catch {
+    /* 读不到就按深色任务栏处理 */
+  }
+  return 'dark';
+}
+
+function sendTaskbarData() {
+  if (!taskbarWin || taskbarWin.isDestroyed()) return;
+  try {
+    taskbarWin.webContents.send('taskbar:lyric', { ...taskbarData, theme: taskbarTheme });
+  } catch {}
+}
+
+function refreshTaskbarTheme(force = false) {
+  const now = Date.now();
+  if (!force && now - taskbarThemeCheckedAt < 15000) return;
+  taskbarThemeCheckedAt = now;
+  const next = detectTaskbarTheme();
+  if (next === taskbarTheme && !force) return;
+  taskbarTheme = next;
+  sendTaskbarData();
+}
+
 /** 根据主屏任务栏的位置和高度，算出一个贴在任务栏上的小窗位置 */
 function taskbarBounds() {
   const d = screen.getPrimaryDisplay();
@@ -305,27 +345,32 @@ function taskbarBounds() {
   if (topH > 0) {
     return { x: bounds.x + bounds.width - w - rightOffset, y: bounds.y, width: w, height: topH };
   }
-  // 任务栏在左右两侧（或隐藏）时，退到底部外边距里
-  return { x: bounds.x + bounds.width - w - rightOffset, y: bounds.y + bounds.height - 40, width: w, height: 40 };
+  // 任务栏自动隐藏或在左右两侧时，不悬浮一个假的任务栏条
+  return null;
 }
 
 function updateTaskbarVisibility() {
   if (!taskbarWin || taskbarWin.isDestroyed()) return;
-  const show = taskbarEnabled && Boolean(taskbarData.text);
-  if (show) taskbarWin.showInactive();
-  else taskbarWin.hide();
+  const b = taskbarBounds();
+  const show = taskbarEnabled && Boolean(taskbarData.text) && Boolean(b);
+  if (show) {
+    taskbarWin.setBounds(b);
+    taskbarWin.showInactive();
+  } else {
+    taskbarWin.hide();
+  }
 }
 
 function repositionTaskbarWindow() {
   if (!taskbarWin || taskbarWin.isDestroyed()) return;
-  const b = taskbarBounds();
-  taskbarWin.setBounds(b);
+  refreshTaskbarTheme(true);
+  updateTaskbarVisibility();
 }
 
 function createTaskbarWindow() {
   if (taskbarWin && !taskbarWin.isDestroyed()) return taskbarWin;
   if (!serverInfo) return null;
-  const b = taskbarBounds();
+  const b = taskbarBounds() || { x: 0, y: 0, width: 1, height: 1 };
   taskbarWin = new BrowserWindow({
     x: b.x,
     y: b.y,
@@ -352,9 +397,8 @@ function createTaskbarWindow() {
   taskbarWin.setIgnoreMouseEvents(true);
   taskbarWin.loadURL(`${serverInfo.url}taskbar.html`);
   taskbarWin.webContents.once('did-finish-load', () => {
-    if (taskbarWin && !taskbarWin.isDestroyed()) {
-      taskbarWin.webContents.send('taskbar:lyric', taskbarData);
-    }
+    refreshTaskbarTheme(true);
+    sendTaskbarData();
     updateTaskbarVisibility();
   });
   taskbarWin.on('closed', () => {
@@ -368,6 +412,86 @@ function createTaskbarWindow() {
     /* 忽略 */
   }
   return taskbarWin;
+}
+
+/* ---------------- 其他播放器让路（Windows 媒体会话 SMTC） ---------------- */
+
+function isOwnMediaApp(appId) {
+  return /tingmuni/i.test(String(appId || ''));
+}
+
+function broadcastToWindows(channel, payload) {
+  for (const w of [win, editorWin]) {
+    if (w && !w.isDestroyed()) {
+      try {
+        w.webContents.send(channel, payload);
+      } catch {}
+    }
+  }
+}
+
+function handleMediaSessions(sessions) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const external = list.some((s) => !isOwnMediaApp(s?.app) && String(s?.status || '') === 'Playing');
+  if (external === externalMediaPlaying) return;
+  externalMediaPlaying = external;
+  broadcastToWindows('player:external', { playing: external });
+}
+
+function startMediaWatch() {
+  if (mediaWatch && !mediaWatch.killed) return;
+  const script = path.join(APP_DIR, 'media-watch.ps1');
+  if (!fs.existsSync(script)) return;
+  const ps = process.env.SystemRoot
+    ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    : 'powershell.exe';
+  try {
+    mediaWatch = spawn(
+      ps,
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+  } catch {
+    mediaWatch = null;
+    return;
+  }
+  let buf = '';
+  mediaWatch.stdout.setEncoding('utf8');
+  mediaWatch.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line) continue;
+      try {
+        const data = JSON.parse(line);
+        const sessions = Array.isArray(data?.sessions) ? data.sessions : data?.sessions ? [data.sessions] : [];
+        handleMediaSessions(sessions);
+      } catch {}
+    }
+  });
+  mediaWatch.on('error', () => {
+    mediaWatch = null;
+  });
+  mediaWatch.on('exit', () => {
+    mediaWatch = null;
+    if (!quitting) {
+      clearTimeout(mediaWatchTimer);
+      mediaWatchTimer = setTimeout(startMediaWatch, 4000);
+    }
+  });
+}
+
+function stopMediaWatch() {
+  clearTimeout(mediaWatchTimer);
+  mediaWatchTimer = null;
+  if (mediaWatch && !mediaWatch.killed) {
+    try {
+      mediaWatch.kill();
+    } catch {}
+  }
+  mediaWatch = null;
 }
 
 function setupTray() {
@@ -551,7 +675,14 @@ function setupIpc() {
   });
 
   // 渲染进程把「当前在放什么」推过来，用来更新托盘提示与菜单
-  ipcMain.on('player:state', (_evt, state) => updateTrayMenu(state || {}));
+  ipcMain.on('player:state', (_evt, state) => {
+    updateTrayMenu(state || {});
+    if (state?.playing && externalMediaPlaying) {
+      const w = BrowserWindow.fromWebContents(_evt.sender);
+      if (w && !w.isDestroyed()) w.webContents.send('player:external', { playing: true });
+    }
+  });
+  ipcMain.handle('player:external-state', () => ({ playing: externalMediaPlaying }));
 
   // 选本地文件：直接用系统文件框拿绝对路径，不复制副本
   ipcMain.handle('dialog:pick-file', async () => {
@@ -614,7 +745,10 @@ function setupIpc() {
   // 任务栏歌词：开关 + 实时文本
   ipcMain.handle('taskbar:set', (_evt, enabled) => {
     taskbarEnabled = Boolean(enabled);
-    if (taskbarEnabled) createTaskbarWindow();
+    if (taskbarEnabled) {
+      createTaskbarWindow();
+      refreshTaskbarTheme(true);
+    }
     updateTaskbarVisibility();
     return { ok: true, enabled: taskbarEnabled };
   });
@@ -624,9 +758,8 @@ function setupIpc() {
       title: String(data?.title || ''),
       playing: Boolean(data?.playing),
     };
-    if (taskbarWin && !taskbarWin.isDestroyed()) {
-      taskbarWin.webContents.send('taskbar:lyric', taskbarData);
-    }
+    refreshTaskbarTheme();
+    sendTaskbarData();
     updateTaskbarVisibility();
   });
 
@@ -648,6 +781,7 @@ if (!gotLock) {
       setupIpc();
       createWindow(url);
       setupTray();
+      startMediaWatch();
       if (readSetting('taskbarLyrics', false)) {
         taskbarEnabled = true;
         createTaskbarWindow();
@@ -672,6 +806,7 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     quitting = true;
+    stopMediaWatch();
   });
 
   app.on('activate', () => {

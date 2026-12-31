@@ -24,6 +24,13 @@ contextBridge.exposeInMainWorld('daze', {
       ipcRenderer.on('player:cmd', handler);
       return () => ipcRenderer.removeListener('player:cmd', handler);
     },
+    /** 其他播放器开始/停止播放（Windows 媒体会话检测） */
+    onExternalState: (cb) => {
+      const handler = (_evt, state) => cb(state);
+      ipcRenderer.on('player:external', handler);
+      return () => ipcRenderer.removeListener('player:external', handler);
+    },
+    getExternalState: () => ipcRenderer.invoke('player:external-state'),
   },
   dialog: {
     pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
