@@ -1,6 +1,6 @@
 # TingMuni · 音乐切片
 
-把一段视频（或音频）里的任意片段，剪成一首属于你自己的歌 —— **在线直接听，或剪切下载到本地**，还能配歌词、换封面。
+把一段视频（或音频）里的任意片段，剪出一首歌 —— **在线直接听，或剪切下载到本地**，还能配歌词、换封面。
 
 Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitHub Releases](https://github.com/Floatingice233/TingMuni/releases) 下载 `TingMuni-Setup-<版本>.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。
 
