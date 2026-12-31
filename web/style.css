@@ -453,6 +453,23 @@ textarea#lyr-text {
 }
 .lyr-preview { font-size: 12px; color: var(--txt-dim); max-height: 120px; overflow-y: auto; line-height: 1.7; }
 .lyr-preview b { color: var(--accent); font-weight: 600; }
+.lyr-search-results { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; margin-top: 2px; }
+.lyr-search-item {
+  display: flex; flex-direction: column; gap: 2px; padding: 9px 10px;
+  border-radius: 9px; cursor: pointer; border: 1px solid transparent;
+}
+.lyr-search-item:hover { background: var(--hover); }
+.lyr-search-item.disabled { opacity: .5; pointer-events: none; }
+.lyr-search-name { font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyr-search-sub { font-size: 11px; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyr-search-empty { font-size: 12px; color: var(--txt-mute); padding: 12px 4px; }
+.lyr-provider-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.lyr-provider {
+  border: 1px solid var(--line); background: var(--bg-3); color: var(--txt-dim);
+  border-radius: 999px; padding: 5px 12px; font-size: 12px;
+}
+.lyr-provider:hover { background: var(--hover); color: var(--txt); }
+.lyr-provider.active { background: var(--accent-soft); border-color: var(--accent); color: var(--txt); font-weight: 600; }
 .check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--txt-dim); }
 .check input { accent-color: var(--accent); }
 
@@ -1668,3 +1685,7 @@ body.mode-editor #add-modal .editor-window {
 body.mode-editor #add-modal .add-side { padding: 54px 10px 18px; }
 body.mode-editor #add-modal .source-bar { padding: 54px 36px 28px; gap: 16px; }
 body.mode-editor #add-modal .add-top { display: none; }
+
+/* ================= 弹窗层级：通用确认/选择框始终在编辑、设置、新增歌曲之上 ================= */
+#dialog-host { z-index: 260; }
+.ctx-menu { z-index: 270; }

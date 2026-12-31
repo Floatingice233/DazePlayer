@@ -2697,7 +2697,7 @@ async function revealPath(p) {
 
 /* ---------------- 歌词面板 ---------------- */
 
-async function refreshLyricsPanel() {
+async function refreshLyricsPanel(forceText = false) {
   const ed = state.ed;
   const track = ed.trackId ? state.tracks.find((t) => t.id === ed.trackId) : null;
   const preview = $('#lyr-preview');
@@ -2714,10 +2714,10 @@ async function refreshLyricsPanel() {
       .slice(0, 6)
       .map((l) => `<b>${fmt(l.t)}</b> ${escapeHtml(l.text)}`)
       .join('<br>') + (lines.length > 6 ? '<br>…' : '');
-    if (!text.value.trim()) text.value = toLrcText(lines);
+    if (forceText || !text.value.trim()) text.value = toLrcText(lines);
   } else {
     status.textContent = '';
-    preview.textContent = '该曲目还没有歌词。可以获取在线歌词、运行本地识别，或粘贴 LRC / SRT。';
+    preview.textContent = '该曲目还没有歌词。可以获取当前平台歌词、搜其他平台歌词、运行本地识别，或粘贴 LRC / SRT。';
     if (!text.value.trim()) text.value = '';
   }
 }
@@ -2838,12 +2838,200 @@ async function fetchLyricsFromBilibili() {
     const r = await api(`/api/tracks/${ed.trackId}/lyrics/fetch`, { method: 'POST' });
     status.textContent = `拿到 ${r.lyrics.lines.length} 行（${r.lyrics.lanDoc || r.lyrics.lan || '歌词'}）`;
     await loadLibrary();
-    await refreshLyricsPanel();
+    $('#lyr-text').value = toLrcText(r.lyrics.lines);
+    $('#lyr-from-source').checked = false;
+    await refreshLyricsPanel(true);
     toast('歌词已对齐到当前片段，可在下方核对');
   } catch (e) {
     status.textContent = '';
     toast(e.message, true);
   }
+}
+
+function lyricProviderLabel(p) {
+  return { kugou: '酷狗', netease: '网易云', qq: 'QQ 音乐' }[p] || '在线歌词';
+}
+
+/** 按歌名/歌手从其他音乐平台搜歌词，只取歌词不改音源 */
+function openOtherLyricsDialog() {
+  const ed = state.ed;
+  if (!ed.trackId) {
+    toast('请先保存为歌曲，再查找歌词', true);
+    return;
+  }
+  const track = state.tracks.find((t) => t.id === ed.trackId) || {
+    title: ed.meta?.title || '',
+    artist: ed.meta?.artist || '',
+  };
+  const host = $('#dialog-host');
+  host.innerHTML = '';
+  host.classList.remove('hidden');
+  const card = el('div', 'dialog dialog-wide lyr-search-dialog');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = `
+    <div class="dialog-head">
+      <span class="dialog-ico">${window.iconHtml('lyrics')}</span>
+      <div>
+        <div class="dialog-title">从其他平台找歌词</div>
+        <div class="dialog-desc">按歌名和歌手搜索网易云 / QQ 音乐 / 酷狗的歌词；只取歌词，不改动当前音源。</div>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label for="lyr-search-keyword">歌名 / 歌手</label>
+        <input id="lyr-search-keyword" spellcheck="false" placeholder="例如：稻香 周杰伦" />
+        <div class="field-hint">B站标题太长时，改成歌名和歌手更容易搜到。</div>
+      </div>
+      <div class="field">
+        <label>搜索平台</label>
+        <div class="lyr-provider-tabs">
+          <button type="button" class="lyr-provider active" data-provider="all">全部</button>
+          <button type="button" class="lyr-provider" data-provider="kugou">酷狗</button>
+          <button type="button" class="lyr-provider" data-provider="netease">网易云</button>
+          <button type="button" class="lyr-provider" data-provider="qq">QQ 音乐</button>
+        </div>
+      </div>
+      <div class="lyr-search-results" id="lyr-search-results"></div>
+      <div class="field-hint" id="lyr-search-status"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="ghost" data-act="cancel">关闭</button>
+      <button class="primary" id="btn-lyr-search">搜索</button>
+    </div>
+  `;
+  host.appendChild(card);
+
+  const keywordInput = card.querySelector('#lyr-search-keyword');
+  const resultsEl = card.querySelector('#lyr-search-results');
+  const statusEl = card.querySelector('#lyr-search-status');
+  const searchBtn = card.querySelector('#btn-lyr-search');
+  keywordInput.value = [track.title, track.artist].filter(Boolean).join(' ').trim();
+  let provider = 'all';
+  let busy = false;
+  let searchSeq = 0;
+
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close();
+    }
+  };
+  const onHostDown = (ev) => {
+    if (ev.target === host) close();
+  };
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    host.removeEventListener('mousedown', onHostDown);
+    host.classList.add('hidden');
+    host.innerHTML = '';
+  }
+  document.addEventListener('keydown', onKey, true);
+  host.addEventListener('mousedown', onHostDown);
+
+  const setBusy = (v) => {
+    busy = v;
+    searchBtn.disabled = v;
+    card.querySelectorAll('.lyr-search-item').forEach((n) => n.classList.toggle('disabled', v));
+  };
+
+  const renderResults = (results) => {
+    resultsEl.innerHTML = '';
+    if (!results.length) {
+      resultsEl.appendChild(el('div', 'lyr-search-empty', '没有找到匹配的歌曲，换个关键词试试'));
+      return;
+    }
+    for (const r of results) {
+      const item = el('div', 'lyr-search-item');
+      item.appendChild(el('div', 'lyr-search-name', r.title || '未命名'));
+      const sub = [r.artist, lyricProviderLabel(r.provider || r.source?.type), r.hint, r.duration ? fmt(r.duration) : '']
+        .filter(Boolean)
+        .join(' · ');
+      item.appendChild(el('div', 'lyr-search-sub', sub));
+      item.addEventListener('click', async () => {
+        if (busy) return;
+        setBusy(true);
+        statusEl.textContent = `正在从${lyricProviderLabel(r.provider || r.source?.type)}获取歌词…`;
+        try {
+          const res = await api(`/api/tracks/${ed.trackId}/lyrics/candidate`, {
+            method: 'POST',
+            body: {
+              source: r.source,
+              title: r.title,
+              artist: r.artist,
+              duration: r.duration,
+              provider: r.provider,
+            },
+          });
+          close();
+          await loadLibrary();
+          $('#lyr-text').value = toLrcText(res.lyrics.lines);
+          $('#lyr-from-source').checked = false;
+          await refreshLyricsPanel(true);
+          $('#lyr-status').textContent = `已从${lyricProviderLabel(res.lyrics.source)}获取 ${res.lyrics.lines.length} 行`;
+          toast('歌词已更新，可在下方核对');
+        } catch (e) {
+          statusEl.textContent = e.message;
+          toast(e.message, true);
+          setBusy(false);
+        }
+      });
+      resultsEl.appendChild(item);
+    }
+  };
+
+  const runSearch = async () => {
+    if (busy) return;
+    const keyword = keywordInput.value.trim();
+    if (!keyword) {
+      statusEl.textContent = '请输入歌名或歌手';
+      keywordInput.focus();
+      return;
+    }
+    const seq = ++searchSeq;
+    statusEl.textContent = '正在搜索…';
+    resultsEl.innerHTML = '<div class="lyr-search-empty">正在搜索…</div>';
+    searchBtn.disabled = true;
+    try {
+      const res = await api(`/api/tracks/${ed.trackId}/lyrics/search`, {
+        method: 'POST',
+        body: { keyword, provider },
+      });
+      if (seq !== searchSeq) return;
+      statusEl.textContent = `找到 ${res.results.length} 条，点击一条替换当前歌词`;
+      renderResults(res.results);
+    } catch (e) {
+      if (seq !== searchSeq) return;
+      resultsEl.innerHTML = '';
+      resultsEl.appendChild(el('div', 'lyr-search-empty', e.message));
+      statusEl.textContent = '';
+    } finally {
+      if (seq === searchSeq) searchBtn.disabled = false;
+    }
+  };
+
+  card.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    if (btn.dataset.act === 'cancel') close();
+  });
+  card.querySelectorAll('.lyr-provider').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      provider = btn.dataset.provider;
+      card.querySelectorAll('.lyr-provider').forEach((b) => b.classList.toggle('active', b === btn));
+      runSearch();
+    });
+  });
+  searchBtn.addEventListener('click', runSearch);
+  keywordInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      runSearch();
+    }
+  });
+  setTimeout(() => keywordInput.focus(), 30);
+  runSearch();
 }
 
 async function runAsr() {
@@ -3534,6 +3722,7 @@ function bindEvents() {
     if (!panel.classList.contains('hidden')) await refreshLyricsPanel();
   });
   $('#btn-lyr-fetch').addEventListener('click', fetchLyricsFromBilibili);
+  $('#btn-lyr-other').addEventListener('click', openOtherLyricsDialog);
   $('#btn-lyr-asr').addEventListener('click', runAsr);
   $('#btn-lyr-file').addEventListener('click', () => $('#lrc-input').click());
   $('#btn-lyr-apply').addEventListener('click', applyLyrics);

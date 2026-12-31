@@ -178,6 +178,17 @@ async function main() {
     `${addModal.w}×${addModal.h} / 焦点 ${addModal.focus}`,
   );
 
+  // 通用确认/选择框必须盖在新增歌曲、编辑片段、设置弹窗之上
+  const layers = await evalJs(`(() => {
+    const z = (sel) => Number(getComputedStyle(document.querySelector(sel)).zIndex) || 0;
+    return { dialog: z('#dialog-host'), add: z('#add-modal'), editor: z('#editor-modal'), settings: z('#settings-modal') };
+  })()`);
+  check(
+    '弹窗层级',
+    layers.dialog > layers.add && layers.dialog > layers.editor && layers.dialog > layers.settings,
+    `dialog=${layers.dialog} / add=${layers.add} / editor=${layers.editor} / settings=${layers.settings}`,
+  );
+
   await shot('list');
 
   // 主题切换

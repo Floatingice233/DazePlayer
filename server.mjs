@@ -9,7 +9,7 @@ import * as store from './lib/store.mjs';
 import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs } from './lib/ffmpeg.mjs';
 import { getStreamSpec, probeSource, getWaveform, invalidate, listQualities, defaultQualityPreference } from './lib/media.mjs';
 import { PROVIDERS, detectProvider, resolveUrl, canonicalUrl } from './lib/providers/index.mjs';
-import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics } from './lib/lyrics.mjs';
+import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics, fetchNeteaseLyrics, fetchQQLyrics, fetchKugouLyrics } from './lib/lyrics.mjs';
 import { createJob, getJob, finishJob } from './lib/jobs.mjs';
 import { transcribeTrack, asrStatus } from './lib/asr.mjs';
 import * as stats from './lib/stats.mjs';
@@ -628,6 +628,63 @@ async function route(req, res) {
         if (!lines.length) throw new Error('歌词的时间全部落在片段之外');
         const lyrics = {
           source: got.source || 'online',
+          lan: got.lan || '',
+          lanDoc: got.lanDoc || '',
+          lines,
+          updatedAt: new Date().toISOString(),
+        };
+        store.update(id, { lyrics });
+        json(res, 200, { ok: true, lyrics, rawCount: got.count });
+        return;
+      }
+
+      // 从其他音乐平台搜索候选歌曲（按歌名/歌手），再取对应平台的歌词
+      if (sub2 === 'search' && method === 'POST') {
+        const body = await readJson(req);
+        const keyword =
+          String(body.keyword || '').trim() ||
+          [track.title, track.artist].filter(Boolean).join(' ').trim();
+        if (!keyword) throw new Error('请输入歌名或歌手');
+        const wanted = ['all', 'kugou', 'netease', 'qq'].includes(body.provider) ? body.provider : 'all';
+        const list = wanted === 'all' ? ['kugou', 'netease', 'qq'] : [wanted];
+        const settled = await Promise.allSettled(
+          list.map(async (p) => {
+            const results = await PROVIDERS[p].search(keyword);
+            return (results || []).slice(0, 6).map((r) => ({ ...r, provider: p }));
+          }),
+        );
+        const results = settled.flatMap((s) => (s.status === 'fulfilled' ? s.value : []));
+        if (!results.length) {
+          const err = settled.find((s) => s.status === 'rejected')?.reason;
+          throw new Error(err?.message || '没有找到匹配的歌曲，换个关键词试试');
+        }
+        json(res, 200, { ok: true, keyword, results });
+        return;
+      }
+
+      // 使用搜索结果里的音源信息只取歌词，不解析音频，也不改动曲目音源
+      if (sub2 === 'candidate' && method === 'POST') {
+        const body = await readJson(req);
+        const source = body.source || {};
+        const provider = source.type;
+        if (!['netease', 'qq', 'kugou'].includes(provider)) {
+          throw new Error('只支持从网易云 / QQ 音乐 / 酷狗获取歌词');
+        }
+        const cfg = loadConfig();
+        const pseudo = {
+          source,
+          title: String(body.title || track.title || ''),
+          artist: String(body.artist || track.artist || ''),
+          duration: Number(body.duration || track.duration || 0),
+        };
+        let got;
+        if (provider === 'netease') got = await fetchNeteaseLyrics(pseudo, cfg.neteaseCookie || '');
+        else if (provider === 'qq') got = await fetchQQLyrics(pseudo, cfg.qqCookie || '');
+        else got = await fetchKugouLyrics(pseudo);
+        const lines = fitToClip(got.lines, track.start, clipLength);
+        if (!lines.length) throw new Error('歌词的时间全部落在片段之外');
+        const lyrics = {
+          source: got.source || provider,
           lan: got.lan || '',
           lanDoc: got.lanDoc || '',
           lines,
