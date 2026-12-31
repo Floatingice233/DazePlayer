@@ -29,6 +29,7 @@
     overflow: hidden; transition: opacity .15s ease;
   }
   #wrap.scrolling #viewport { justify-content: flex-start; }
+  #wrap.paging #viewport { justify-content: flex-start; }
   #line {
     display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
     font-size: calc(var(--tb-font-scale) * 15px);
@@ -40,6 +41,8 @@
   #run2 { display: none; margin-left: calc(var(--tb-font-scale) * 48px); }
   #wrap.scrolling #run2 { display: inline-flex; }
   #wrap.scrolling #line { animation: tb-marquee var(--dur, 8s) linear infinite; }
+  #wrap.lyric #run2 { display: none; }
+  #wrap.lyric #line { animation: none; transition: transform .35s ease; }
   @keyframes tb-marquee {
     from { transform: translateX(0); }
     to { transform: translateX(calc(-1 * var(--shift, 0px))); }

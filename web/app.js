@@ -1902,6 +1902,7 @@ function pushTaskbarLyric() {
     artist: t?.artist || '',
     playing: Boolean(libAudio.src && !libAudio.paused),
     favorite: Boolean(t?.favorite),
+    lyric: Boolean(lyricText),
     progress: lyricText && info ? info.progress : 1,
   });
 }

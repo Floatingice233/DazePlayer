@@ -20,6 +20,10 @@ let layoutRaf = 0;
 let currentFontScale = 1.5;
 let lastFontScale = 1.5;
 let currentIconScale = 1.15;
+let currentLyric = false;
+let pageStart = 0;
+let layoutTextWidth = 0;
+let layoutViewWidth = 0;
 
 function clamp01(n) {
   return Math.max(0, Math.min(1, Number(n) || 0));
@@ -51,16 +55,68 @@ function applyProgress(progress) {
   });
 }
 
+function resetLineTransform() {
+  line.style.transition = 'none';
+  line.style.transform = 'translateX(0px)';
+  void line.offsetWidth;
+  line.style.transition = '';
+}
+
+function applyLineTransform(offset) {
+  line.style.transform = `translateX(${-Math.max(0, offset).toFixed(1)}px)`;
+}
+
+/** 长歌词：跟随演唱进度分页，唱到可见段末尾时再滚动到下一段，播完停住不回滚 */
+function updateLyricScroll(progress) {
+  if (!currentLyric) return;
+  const viewWidth = layoutViewWidth;
+  const textWidth = layoutTextWidth;
+  if (!viewWidth || !textWidth) return;
+  if (textWidth <= viewWidth + 1) {
+    pageStart = 0;
+    applyLineTransform(0);
+    return;
+  }
+  const maxOffset = Math.max(0, textWidth - viewWidth);
+  const p = clamp01(progress);
+  const highlight = p * textWidth;
+  if (highlight < pageStart) {
+    // 用户把进度拖回前面时，重新把当前高亮位置带回视野
+    pageStart = Math.max(0, Math.min(maxOffset, highlight - viewWidth * 0.15));
+  } else if (highlight > pageStart + viewWidth * 0.9 && pageStart < maxOffset) {
+    // 当前可见段快唱完，把后面的内容移进来
+    pageStart = Math.min(maxOffset, highlight - viewWidth * 0.15);
+  }
+  if (p >= 0.999) pageStart = maxOffset;
+  pageStart = Math.max(0, Math.min(maxOffset, pageStart));
+  applyLineTransform(pageStart);
+}
+
 function layout() {
   layoutRaf = 0;
   wrap.classList.remove('scrolling');
+  wrap.classList.remove('paging');
   line.style.removeProperty('--shift');
   line.style.removeProperty('--dur');
-  // 先按「不滚动」布局，量出单段文字的真实宽度
-  void line.offsetWidth;
   const viewWidth = viewport.clientWidth;
   const textWidth = run1.getBoundingClientRect().width;
-  if (!viewWidth || !textWidth || textWidth <= viewWidth + 1) return;
+  layoutViewWidth = viewWidth;
+  layoutTextWidth = textWidth;
+  if (!viewWidth || !textWidth) return;
+  if (currentLyric) {
+    if (textWidth <= viewWidth + 1) {
+      pageStart = 0;
+      applyLineTransform(0);
+      return;
+    }
+    wrap.classList.add('paging');
+    pageStart = Math.max(0, Math.min(textWidth - viewWidth, pageStart));
+    updateLyricScroll(lastProgress);
+    return;
+  }
+  // 无歌词标题：沿用首尾相接的循环滚动
+  line.style.removeProperty('transform');
+  if (textWidth <= viewWidth + 1) return;
   const shift = textWidth + RUN_GAP * currentFontScale;
   const duration = Math.max(4, shift / SCROLL_SPEED);
   line.style.setProperty('--shift', `${shift.toFixed(1)}px`);
@@ -125,23 +181,32 @@ window.daze?.taskbar?.onLyric?.((data) => {
   btnLike.title = favorite ? '取消喜欢' : '添加到我喜欢';
   btnLike.setAttribute('aria-label', favorite ? '取消喜欢' : '添加到我喜欢的歌曲');
 
+  const isLyric = Boolean(data?.lyric);
   const text = String((data && data.text) || '').trim();
   if (!text) {
-    wrap.classList.remove('show', 'scrolling');
+    wrap.classList.remove('show', 'scrolling', 'paging', 'lyric');
     run1.innerHTML = '';
     run2.innerHTML = '';
     lastText = null;
     charCount = 0;
+    currentLyric = false;
+    pageStart = 0;
+    line.style.removeProperty('transform');
     return;
   }
   lastProgress = data?.progress === undefined || data?.progress === null ? 1 : data.progress;
-  if (text !== lastText) {
+  if (text !== lastText || isLyric !== currentLyric) {
     lastText = text;
+    currentLyric = isLyric;
+    wrap.classList.toggle('lyric', isLyric);
+    pageStart = 0;
     buildText(text);
     applyProgress(lastProgress);
+    resetLineTransform();
     scheduleLayout();
   } else {
     applyProgress(lastProgress);
+    if (isLyric) updateLyricScroll(lastProgress);
   }
   wrap.classList.add('show');
 });

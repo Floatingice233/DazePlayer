@@ -42,7 +42,7 @@ let trayHintShown = false;
 let editorWin = null;
 let taskbarWin = null;
 let taskbarEnabled = false;
-let taskbarData = { text: '', title: '', artist: '', playing: false, favorite: false, progress: 0 };
+let taskbarData = { text: '', title: '', artist: '', playing: false, favorite: false, lyric: false, progress: 0 };
 const TASKBAR_DEFAULT_WIDTH = 380;
 const TASKBAR_MIN_WIDTH = 260;
 const TASKBAR_MAX_WIDTH = 760;
@@ -1025,6 +1025,7 @@ function setupIpc() {
       artist: String(data?.artist || ''),
       playing: Boolean(data?.playing),
       favorite: Boolean(data?.favorite),
+      lyric: Boolean(data?.lyric),
       progress: Math.max(0, Math.min(1, Number(data?.progress) || 0)),
     };
     refreshTaskbarTheme();
