@@ -13,6 +13,7 @@ import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics, fetchNeteaseLyrics, f
 import { createJob, getJob, finishJob } from './lib/jobs.mjs';
 import { transcribeTrack, asrStatus } from './lib/asr.mjs';
 import * as stats from './lib/stats.mjs';
+import { loadSession, saveSession } from './lib/session.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
 
 const MIME = {
@@ -516,6 +517,18 @@ async function route(req, res) {
       if (prefsTouched) patch.prefsVersion = 1;
       const cfg = saveConfig(patch);
       json(res, 200, { ok: true, config: { ...cfg, ffmpeg: undefined, ffprobe: undefined } });
+      return;
+    }
+  }
+
+  if (p === '/api/session') {
+    if (method === 'GET') {
+      json(res, 200, { ok: true, session: loadSession() });
+      return;
+    }
+    if (method === 'POST') {
+      const body = await readJson(req);
+      json(res, 200, { ok: true, session: saveSession(body || {}) });
       return;
     }
   }

@@ -202,6 +202,102 @@ function savePref(patch) {
   }, 300);
 }
 
+/* ---------------- 播放会话恢复（仅桌面版） ---------------- */
+
+let sessionReady = false;
+let sessionSaveTimer = 0;
+let lastSessionPos = 0;
+
+function sessionClipPosition() {
+  const t = currentTrack();
+  if (!t || !libAudio.src) return 0;
+  const start = t.start || 0;
+  const len = Math.max(0.001, (t.end || t.duration || 0) - start);
+  return Math.max(0, Math.min(len, (libAudio.currentTime || 0) - start));
+}
+
+function sessionPayload() {
+  const t = currentTrack();
+  return {
+    queue: [...state.queue],
+    activeId: t ? t.id : null,
+    position: t ? Math.round(sessionClipPosition() * 100) / 100 : 0,
+    playing: Boolean(libAudio.src && !libAudio.paused),
+    queueTitle: state.queueTitle || '',
+    view: state.view || 'all',
+    sort: state.sort || 'added',
+    nowView: !$('#view-now')?.classList.contains('hidden'),
+  };
+}
+
+function saveSessionNow(beacon = false) {
+  if (!USE_CONFIG_PREFS || !sessionReady) return;
+  const payload = sessionPayload();
+  if (beacon && navigator.sendBeacon) {
+    try {
+      navigator.sendBeacon('/api/session', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      return;
+    } catch {}
+  }
+  api('/api/session', { method: 'POST', body: payload }).catch(() => {});
+}
+
+function saveSessionSoon(delay = 350) {
+  if (!USE_CONFIG_PREFS || !sessionReady) return;
+  clearTimeout(sessionSaveTimer);
+  sessionSaveTimer = setTimeout(() => {
+    sessionSaveTimer = 0;
+    saveSessionNow();
+  }, delay);
+}
+
+async function restoreSession() {
+  if (!USE_CONFIG_PREFS) return;
+  let saved = null;
+  try {
+    saved = (await api('/api/session')).session;
+  } catch {
+    saved = null;
+  }
+  if (!saved) {
+    sessionReady = true;
+    return;
+  }
+  const ids = new Set(state.tracks.map((t) => t.id));
+  const sorts = ['added', 'title', 'artist', 'album', 'length'];
+  if (sorts.includes(saved.sort)) state.sort = saved.sort;
+  let view = typeof saved.view === 'string' ? saved.view : 'all';
+  if (view.startsWith('playlist:')) {
+    const plId = view.slice('playlist:'.length);
+    if (!state.playlists.some((p) => p.id === plId)) view = 'all';
+  } else if (!['all', 'fav', 'recent'].includes(view)) {
+    view = 'all';
+  }
+  state.view = view;
+  state.queue = Array.isArray(saved.queue) ? [...new Set(saved.queue.filter((id) => ids.has(id)))] : [];
+  const active = saved.activeId && ids.has(saved.activeId) ? saved.activeId : null;
+  if (active && !state.queue.includes(active)) state.queue.push(active);
+  state.queueTitle = String(saved.queueTitle || '') || currentListTitle();
+  state.activeId = active;
+  state.queueIndex = active ? state.queue.indexOf(active) : -1;
+  const sortSel = $('#list-sort');
+  if (sortSel) sortSel.value = state.sort;
+  renderSidebar();
+  renderList();
+  renderQueue();
+  if (active) {
+    const t = state.tracks.find((x) => x.id === active);
+    const len = Math.max(0.001, (t.end || t.duration || 0) - (t.start || 0));
+    const pos = Math.max(0, Number(saved.position) || 0);
+    const startAt = pos >= len - 0.5 ? 0 : pos;
+    playTrack(t, { keepQueue: true, autoplay: Boolean(saved.playing), startAt, silent: true });
+  }
+  if (saved.nowView && active) showView('now');
+  else showView('list');
+  sessionReady = true;
+  saveSessionSoon();
+}
+
 function fmt(sec, withTenth = false) {
   const s = Math.max(0, Number(sec) || 0);
   const h = Math.floor(s / 3600);
@@ -441,6 +537,7 @@ async function loadLibrary() {
   renderList();
   renderQueue();
   syncEditorTrack();
+  saveSessionSoon();
 }
 
 function renderSidebar() {
@@ -1173,6 +1270,7 @@ function queueTracks() {
 function renderQueue() {
   const list = $('#queue-list');
   if (!list) return;
+  saveSessionSoon();
   const all = queueTracks();
   const q = (state.queueFilter || '').trim().toLowerCase();
   const shown = q ? all.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : all;
@@ -1471,6 +1569,9 @@ function playTrack(track, opts = {}) {
     buildQueue();
     state.queueIndex = state.queue.indexOf(track.id);
   }
+  const autoplay = opts.autoplay !== false;
+  const clipLen = Math.max(0.001, (track.end || track.duration || 0) - (track.start || 0));
+  const startAt = Math.max(0, Math.min(clipLen, Number(opts.startAt) || 0));
   state.activeId = track.id;
   state.lyricIndex = -1;
 
@@ -1500,7 +1601,7 @@ function playTrack(track, opts = {}) {
 
   const jump = () => {
     try {
-      libAudio.currentTime = track.start;
+      libAudio.currentTime = (track.start || 0) + startAt;
     } catch {
       /* ignore */
     }
@@ -1508,7 +1609,19 @@ function playTrack(track, opts = {}) {
   if (libAudio.readyState >= 1) jump();
   else libAudio.addEventListener('loadedmetadata', jump, { once: true });
 
-  libAudio.play().catch((e) => toast(`播放失败：${e.message}`, true));
+  if (!autoplay) {
+    setIcon('#pb-play', 'play');
+    const pct = Math.max(0, Math.min(100, (startAt / clipLen) * 100));
+    $('#pb-fill').style.width = `${pct}%`;
+    $('#pb-dot').style.left = `${pct}%`;
+    $('#pb-now').textContent = fmt(startAt);
+    notifyPlayerState();
+    pushTaskbarLyric();
+    return;
+  }
+  libAudio.play().catch((e) => {
+    if (!opts.silent) toast(`播放失败：${e.message}`, true);
+  });
   // 记一笔播放历史（失败不影响播放）
   api(`/api/tracks/${track.id}/touch`, { method: 'POST' }).catch(() => {});
   notifyPlayerState();
@@ -3141,6 +3254,7 @@ function showView(name) {
   }
   const hint = $('#tb-hint');
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
+  saveSessionSoon();
 }
 
 /** 关闭「编辑片段」弹窗，回到添加音源的界面 */
@@ -3517,6 +3631,11 @@ function bindLibAudio() {
   libAudio.addEventListener('timeupdate', () => {
     const t = currentTrack();
     if (!t) return;
+    // 播放进度每 5 秒落盘一次，避免关闭窗口时丢掉当前位置
+    if (sessionReady && Math.abs((libAudio.currentTime || 0) - lastSessionPos) >= 5) {
+      lastSessionPos = libAudio.currentTime || 0;
+      saveSessionSoon(0);
+    }
     const start = t.start || 0;
     const end = t.end || t.duration;
     const len = Math.max(0.001, end - start);
@@ -3552,6 +3671,7 @@ function bindLibAudio() {
     notifyPlayerState();
     pushTaskbarLyric();
     startLyricLoop();
+    saveSessionSoon();
   });
   libAudio.addEventListener('pause', () => {
     stopLyricLoop();
@@ -3559,13 +3679,16 @@ function bindLibAudio() {
     flushListenTick(true);
     notifyPlayerState();
     pushTaskbarLyric();
+    saveSessionSoon();
   });
   libAudio.addEventListener('ended', () => {
     stopLyricLoop();
     setIcon('#pb-play', 'play');
     flushListenTick(true);
     notifyPlayerState();
+    saveSessionSoon();
   });
+  libAudio.addEventListener('seeked', () => saveSessionSoon());
   libAudio.addEventListener('error', () => {
     if (libAudio.src) toast('暂时无法播放：音源可能已失效，请在该曲目的「编辑」中重新解析', true);
   });
@@ -3574,6 +3697,12 @@ function bindLibAudio() {
 /* ---------------- 事件绑定 ---------------- */
 
 function bindEvents() {
+  // 关闭/隐藏窗口前强制落盘一次会话（sendBeacon 不依赖页面存活）
+  window.addEventListener('beforeunload', () => saveSessionNow(true));
+  window.addEventListener('pagehide', () => saveSessionNow(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveSessionNow(true);
+  });
   $('#btn-resolve').addEventListener('click', () => smartSubmit());
   $('#url-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') smartSubmit();
@@ -3643,6 +3772,7 @@ function bindEvents() {
   $('#list-sort').addEventListener('change', (e) => {
     state.sort = e.target.value;
     renderList();
+    saveSessionSoon();
   });
 
   // 批量操作
@@ -4107,6 +4237,7 @@ async function boot() {
     } catch (e) {
       toast(e.message, true);
     }
+    await restoreSession();
     notifyPlayerState();
     // 从编辑窗口切回来时顺手刷新一次，避免看到旧数据
     window.addEventListener('focus', () => {
