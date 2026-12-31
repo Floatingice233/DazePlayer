@@ -41,8 +41,16 @@ let trayHintShown = false;
 let editorWin = null;
 let taskbarWin = null;
 let taskbarEnabled = false;
-let taskbarData = { text: '', title: '', artist: '', playing: false, progress: 0 };
-const TASKBAR_MAX_WIDTH = 380;
+let taskbarData = { text: '', title: '', artist: '', playing: false, favorite: false, progress: 0 };
+const TASKBAR_DEFAULT_WIDTH = 380;
+const TASKBAR_MIN_WIDTH = 180;
+const TASKBAR_MAX_WIDTH = 760;
+let taskbarWidth = TASKBAR_DEFAULT_WIDTH;
+function clampTaskbarWidth(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return TASKBAR_DEFAULT_WIDTH;
+  return Math.max(TASKBAR_MIN_WIDTH, Math.min(TASKBAR_MAX_WIDTH, Math.round(n)));
+}
 let taskbarTheme = 'dark';
 let taskbarThemeCheckedAt = 0;
 let taskbarLayout = null;
@@ -456,7 +464,7 @@ function taskbarBounds() {
     gap = { x: bar.x + bar.width - w - 230, width: w };
   }
   // 歌词区域限宽并贴右，给任务栏其他内容留出空间
-  const width = Math.min(gap.width, TASKBAR_MAX_WIDTH);
+  const width = Math.min(gap.width, taskbarWidth);
   return { x: gap.x + gap.width - width, y: bar.y, width, height: bar.height };
 }
 
@@ -769,8 +777,9 @@ async function smokeCheck() {
           taskbarCheck.visible = tbWins[0].isVisible();
           taskbarCheck.ui = await tbWins[0].webContents.executeJavaScript(`(() => ({
             icon: (document.getElementById('app-icon')?.naturalWidth || 0) > 0,
-            controls: !!document.getElementById('btn-prev') && !!document.getElementById('btn-play') && !!document.getElementById('btn-next'),
+            controls: !!document.getElementById('btn-prev') && !!document.getElementById('btn-play') && !!document.getElementById('btn-next') && !!document.getElementById('btn-like'),
             command: typeof window.daze?.taskbar?.command === 'function',
+            widthApi: typeof window.daze?.taskbar?.setWidth === 'function',
             scrolling: document.getElementById('wrap')?.classList.contains('scrolling') || false,
           }))()`);
         }
@@ -962,12 +971,18 @@ function setupIpc() {
     updateTaskbarVisibility();
     return { ok: true, enabled: taskbarEnabled };
   });
+  ipcMain.handle('taskbar:set-width', (_evt, width) => {
+    taskbarWidth = clampTaskbarWidth(width);
+    repositionTaskbarWindow();
+    return { ok: true, width: taskbarWidth };
+  });
   ipcMain.on('taskbar:update', (_evt, data) => {
     taskbarData = {
       text: String(data?.text || ''),
       title: String(data?.title || ''),
       artist: String(data?.artist || ''),
       playing: Boolean(data?.playing),
+      favorite: Boolean(data?.favorite),
       progress: Math.max(0, Math.min(1, Number(data?.progress) || 0)),
     };
     refreshTaskbarTheme();
@@ -975,7 +990,7 @@ function setupIpc() {
     updateTaskbarVisibility();
   });
   ipcMain.on('taskbar:command', (_evt, action) => {
-    if (['prev', 'next', 'toggle'].includes(action)) sendPlayerCmd(action);
+    if (['prev', 'next', 'toggle', 'like'].includes(action)) sendPlayerCmd(action);
   });
 
 }
@@ -997,6 +1012,7 @@ if (!gotLock) {
       createWindow(url);
       setupTray();
       startMediaWatch();
+      taskbarWidth = clampTaskbarWidth(readSetting('taskbarLyricWidth', TASKBAR_DEFAULT_WIDTH));
       if (readSetting('taskbarLyrics', false)) {
         taskbarEnabled = true;
         createTaskbarWindow();

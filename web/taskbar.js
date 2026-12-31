@@ -8,8 +8,9 @@ const run2 = document.getElementById('run2');
 const btnPrev = document.getElementById('btn-prev');
 const btnPlay = document.getElementById('btn-play');
 const btnNext = document.getElementById('btn-next');
+const btnLike = document.getElementById('btn-like');
 
-const RUN_GAP = 48;
+const RUN_GAP = 72;
 const SCROLL_SPEED = 48; // 像素 / 秒
 
 let lastText = null;
@@ -91,14 +92,23 @@ btnNext.addEventListener('click', (ev) => {
   ev.stopPropagation();
   command('next');
 });
+btnLike.addEventListener('click', (ev) => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  command('like');
+});
 
 window.daze?.taskbar?.onLyric?.((data) => {
   const theme = data?.theme === 'light' ? 'light' : 'dark';
   const playing = Boolean(data?.playing);
+  const favorite = Boolean(data?.favorite);
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.playing = playing ? 'true' : 'false';
+  document.documentElement.dataset.favorite = favorite ? 'true' : 'false';
   btnPlay.title = playing ? '暂停' : '播放';
   btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
+  btnLike.title = favorite ? '取消喜欢' : '添加到我喜欢';
+  btnLike.setAttribute('aria-label', favorite ? '取消喜欢' : '添加到我喜欢的歌曲');
 
   const text = String((data && data.text) || '').trim();
   if (!text) {

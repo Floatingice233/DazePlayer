@@ -488,6 +488,10 @@ async function route(req, res) {
         prefsTouched = true;
       }
       if (typeof body.taskbarLyrics === 'boolean') patch.taskbarLyrics = body.taskbarLyrics;
+      if (body.taskbarLyricWidth !== undefined && Number.isFinite(Number(body.taskbarLyricWidth))) {
+        patch.taskbarLyricWidth = Math.max(180, Math.min(760, Math.round(Number(body.taskbarLyricWidth))));
+        prefsTouched = true;
+      }
       if (['tiny', 'base', 'small'].includes(body.asrModel)) patch.asrModel = body.asrModel;
       if (typeof body.closeToTray === 'boolean') patch.closeToTray = body.closeToTray;
       if (['auto', 'dark', 'light'].includes(body.theme)) {

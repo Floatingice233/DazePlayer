@@ -1,23 +1,25 @@
 <!doctype html>
-<html lang="zh-CN" data-playing="true">
+<html lang="zh-CN" data-playing="true" data-favorite="false">
 <head>
 <meta charset="utf-8" />
 <style>
   html, body {
     margin: 0; height: 100%; background: transparent; overflow: hidden;
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
-    user-select: none; -webkit-font-smoothing: antialiased;
+    user-select: none;
   }
   #wrap {
-    --tb-color: #f4f7ff;
-    --tb-dim: rgba(244, 247, 255, .42);
+    --tb-color: #f1f4f8;
+    --tb-dim: #b8c1c9;
+    --tb-icon: #f4f7fa;
+    --tb-like: #ff6a6a;
     height: 100%; display: flex; align-items: center; justify-content: flex-end;
-    gap: 5px; padding: 0 5px 0 2px; box-sizing: border-box;
+    gap: 7.5px; padding: 0 7.5px 0 3px; box-sizing: border-box;
     opacity: 0; transition: opacity .2s ease;
   }
   #wrap.show { opacity: 1; }
   #lyric-area {
-    position: relative; flex: 1 1 auto; min-width: 0; height: 22px;
+    position: relative; flex: 1 1 auto; min-width: 0; height: 36px;
     display: flex; align-items: center;
   }
   #viewport {
@@ -27,11 +29,11 @@
   #wrap.scrolling #viewport { justify-content: flex-start; }
   #line {
     display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
-    font-size: 13px; line-height: 1.2; font-weight: 500; letter-spacing: .2px;
+    font-size: 22.5px; line-height: 1.25; font-weight: 500; letter-spacing: .15px;
     color: var(--tb-color); will-change: transform;
   }
   .tb-run { display: inline-flex; align-items: center; white-space: pre; }
-  #run2 { display: none; margin-left: 48px; }
+  #run2 { display: none; margin-left: 72px; }
   #wrap.scrolling #run2 { display: inline-flex; }
   #wrap.scrolling #line { animation: tb-marquee var(--dur, 8s) linear infinite; }
   html[data-playing="false"] #wrap.scrolling #line { animation-play-state: paused; }
@@ -51,34 +53,46 @@
     background-clip: text;
     color: transparent;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35));
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25));
   }
-  /* 悬停时用上一首 / 播放暂停 / 下一首替换歌词文字，图标始终留在最右侧 */
+  /* 悬停时用上一首 / 播放暂停 / 下一首 / 喜欢 替换歌词文字，图标始终留在最右侧 */
   #wrap:hover #viewport { opacity: 0; }
   #controls {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    gap: 4px; opacity: 0; pointer-events: none; transition: opacity .15s ease;
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
+    gap: 4.5px; padding-right: 3px; box-sizing: border-box;
+    opacity: 0; pointer-events: none; transition: opacity .15s ease;
   }
   #wrap:hover #controls { opacity: 1; pointer-events: auto; }
   .tb-btn {
-    appearance: none; border: none; background: transparent; color: var(--tb-color);
-    width: 24px; height: 22px; padding: 0; border-radius: 6px;
+    appearance: none; border: none; background: transparent; color: var(--tb-icon);
+    width: 33px; height: 36px; padding: 0; border-radius: 9px;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     transition: background .12s ease;
   }
-  .tb-btn:hover { background: rgba(128, 128, 128, .28); }
-  .tb-btn:active { background: rgba(128, 128, 128, .42); }
-  .tb-btn svg { width: 14px; height: 14px; display: block; fill: currentColor; }
+  .tb-btn:hover { background: rgba(128, 128, 128, .22); }
+  .tb-btn:active { background: rgba(128, 128, 128, .38); }
+  .tb-btn svg {
+    width: 22.5px; height: 22.5px; display: block; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .22));
+  }
+  #btn-like svg { fill: none; stroke: var(--tb-like); }
+  html[data-favorite="true"] #btn-like svg { fill: var(--tb-like); stroke: var(--tb-like); }
   .tb-btn .ico-pause { display: none; }
   html[data-playing="true"] .tb-btn .ico-play { display: none; }
   html[data-playing="true"] .tb-btn .ico-pause { display: block; }
   #app-icon {
-    width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; display: block;
+    width: 24px; height: 24px; border-radius: 6px; flex: 0 0 auto; display: block;
     opacity: .96; pointer-events: none; -webkit-user-drag: none;
   }
-  html[data-theme="light"] #wrap { --tb-color: #1f2430; --tb-dim: rgba(31, 36, 48, .42); }
-  html[data-theme="light"] #line .tb-char { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)); }
-  html[data-theme="light"] .tb-btn svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)); }
+  html[data-theme="light"] #wrap {
+    --tb-color: #5c6466;
+    --tb-dim: #70787a;
+    --tb-icon: #474a4b;
+    --tb-like: #ff6a6a;
+  }
+  html[data-theme="light"] #line .tb-char { filter: none; }
+  html[data-theme="light"] .tb-btn svg { filter: none; }
 </style>
 </head>
 <body>
@@ -89,14 +103,17 @@
     </div>
     <div id="controls">
       <button class="tb-btn" id="btn-prev" type="button" title="上一首" aria-label="上一首">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm12 0v12l-8.5-6z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M19 5 8 12l11 7V5z"/></svg>
       </button>
       <button class="tb-btn" id="btn-play" type="button" title="播放" aria-label="播放/暂停">
-        <span class="ico-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
-        <span class="ico-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></span>
+        <span class="ico-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7V5z"/></svg></span>
+        <span class="ico-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></span>
       </button>
       <button class="tb-btn" id="btn-next" type="button" title="下一首" aria-label="下一首">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 6v12l8.5-6z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l11 7-11 7V5z"/><path d="M19 5v14"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-like" type="button" title="添加到我喜欢" aria-label="添加到我喜欢的歌曲">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
       </button>
     </div>
   </div>

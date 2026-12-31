@@ -1217,6 +1217,7 @@ async function toggleFavorite(id) {
   renderSidebar();
   renderList();
   updatePlaybarLike();
+  pushTaskbarLyric();
   toast(t.favorite ? '已加入「我喜欢」' : '已从「我喜欢」中移除');
 }
 
@@ -1900,6 +1901,7 @@ function pushTaskbarLyric() {
     title: t?.title || '',
     artist: t?.artist || '',
     playing: Boolean(libAudio.src && !libAudio.paused),
+    favorite: Boolean(t?.favorite),
     progress: lyricText && info ? info.progress : 1,
   });
 }
@@ -3405,6 +3407,9 @@ async function openSettings() {
   $('#set-asrmodel').value = cfg.asrModel || 'base';
   $('#set-closetray').value = cfg.closeToTray === false ? 'quit' : 'tray';
   $('#set-taskbar').checked = cfg.taskbarLyrics === true;
+  const tbw = Math.max(180, Math.min(760, Number(cfg.taskbarLyricWidth) || 380));
+  $('#set-taskbar-width').value = String(tbw);
+  $('#set-taskbar-width-val').textContent = `${tbw}px`;
   $('#set-theme').value = localStorage.getItem('xj.theme') || 'auto';
   applyAccent(localStorage.getItem('xj.accent') || cfg.themeColor || 'blue', false);
   const health = await api('/api/health');
@@ -3449,12 +3454,14 @@ async function saveSettings() {
         asrModel: $('#set-asrmodel').value,
         closeToTray: $('#set-closetray').value !== 'quit',
         taskbarLyrics: $('#set-taskbar').checked,
+        taskbarLyricWidth: Number($('#set-taskbar-width').value),
       },
     });
     state.config = { ...state.config, ...config };
     applyTheme($('#set-theme').value);
     applyAccent(accentColor);
     window.daze?.taskbar?.set?.($('#set-taskbar').checked);
+    window.daze?.taskbar?.setWidth?.(Number($('#set-taskbar-width').value));
     $('#settings-modal').classList.add('hidden');
     toast('设置已保存');
   } catch (e) {
@@ -4044,6 +4051,12 @@ function bindEvents() {
   $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
   $('#set-bg').addEventListener('change', () => applyBg($('#set-bg').value));
   $('#set-glass').addEventListener('input', (e) => applyGlass(e.target.value));
+  $('#set-taskbar-width').addEventListener('input', (e) => {
+    const w = Math.max(180, Math.min(760, Number(e.target.value) || 380));
+    $('#set-taskbar-width-val').textContent = `${w}px`;
+    window.daze?.taskbar?.setWidth?.(w);
+    savePref({ taskbarLyricWidth: w });
+  });
   $('#quality-select').addEventListener('change', (e) => {
     applyEditorQuality(e.target.value);
     if (state.ed.trackId) {
@@ -4137,6 +4150,8 @@ async function boot() {
       playNext(false);
     } else if (action === 'prev') {
       playPrev();
+    } else if (action === 'like') {
+      if (state.activeId) toggleFavorite(state.activeId);
     }
   });
   if (window.hydrateIcons) window.hydrateIcons();
