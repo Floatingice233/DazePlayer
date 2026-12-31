@@ -21,6 +21,7 @@ import {
   getTheme,
   themeFilePath,
   createTheme,
+  renameTheme,
   deleteTheme,
 } from './lib/backdrops.mjs';
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
@@ -925,6 +926,22 @@ async function route(req, res) {
     const result = deleteTheme(id);
     if (!result.ok) throw new Error(result.error || '删除背景主题失败');
     json(res, 200, { ok: true, themes: listThemes(), background: result.background });
+    return;
+  }
+
+  if (p.startsWith('/api/backdrop/themes/') && method === 'PATCH') {
+    const id = decodeURIComponent(p.slice('/api/backdrop/themes/'.length));
+    const body = await readJson(req);
+    const name = String(body.name || '').trim();
+    if (!name) throw new Error('请填写主题名称');
+    const result = renameTheme(id, name);
+    if (!result.ok) throw new Error(result.error || '重命名失败');
+    json(res, 200, {
+      ok: true,
+      theme: result.theme,
+      themes: listThemes(),
+      background: loadConfig().background || 'none',
+    });
     return;
   }
 

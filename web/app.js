@@ -438,6 +438,7 @@ function openDialog(opts = {}) {
       input.value = opts.input.value || '';
       input.placeholder = opts.input.placeholder || '';
       input.spellcheck = false;
+      if (opts.input.maxlength) input.maxLength = Number(opts.input.maxlength);
       field.appendChild(input);
       if (opts.input.hint) field.appendChild(el('div', 'field-hint', opts.input.hint));
       body.appendChild(field);
@@ -3283,14 +3284,20 @@ function closeEditorModal() {
 
 /* ---------------- 界面背景 ---------------- */
 
-function updateBgDeleteButton() {
+function updateBgButtons() {
   const sel = $('#set-bg');
-  const btn = $('#btn-delete-bg');
-  if (!btn) return;
   const active = sel?.value || 'none';
   const isTheme = active.startsWith('theme:');
-  btn.disabled = !isTheme;
-  btn.title = isTheme ? '删除当前背景主题' : '先选择一个自定义背景主题';
+  const del = $('#btn-delete-bg');
+  if (del) {
+    del.disabled = !isTheme;
+    del.title = isTheme ? '删除当前背景主题' : '先选择一个自定义背景主题';
+  }
+  const ren = $('#btn-rename-bg');
+  if (ren) {
+    ren.disabled = !isTheme;
+    ren.title = isTheme ? '重命名当前背景主题' : '先选择一个自定义背景主题';
+  }
 }
 
 function renderBgSelect(active) {
@@ -3315,7 +3322,7 @@ function renderBgSelect(active) {
     sel.appendChild(opt);
   }
   sel.value = value;
-  updateBgDeleteButton();
+  updateBgButtons();
 }
 
 async function loadBgThemes() {
@@ -3354,7 +3361,7 @@ function applyBg(mode = 'none', persist = true) {
     }
     sel.value = value;
   }
-  updateBgDeleteButton();
+  updateBgButtons();
 }
 
 /** 亚克力强度：0 = 几乎实心，100 = 最通透 */
@@ -4388,6 +4395,43 @@ function bindEvents() {
 
   $('#tb-settings').addEventListener('click', () => openSettings().catch((e) => toast(e.message, true)));
   $('#btn-pick-bg').addEventListener('click', () => pickBackdrop().catch((e) => toast(e.message, true)));
+  $('#btn-rename-bg').addEventListener('click', async () => {
+    const sel = $('#set-bg');
+    const value = sel?.value || 'none';
+    if (!value.startsWith('theme:')) return;
+    const id = value.slice('theme:'.length);
+    const theme = (state.bgThemes || []).find((t) => t.id === id);
+    const name = await askText({
+      title: '重命名背景主题',
+      message: '输入新的主题名称。',
+      icon: 'image',
+      confirmText: '保存',
+      cancelText: '取消',
+      input: {
+        label: '主题名称',
+        value: theme?.name || '',
+        placeholder: '例如：海边日落',
+        maxlength: 40,
+      },
+    });
+    if (typeof name !== 'string') return;
+    const next = name.trim().slice(0, 40);
+    if (!next) {
+      toast('请填写主题名称', true);
+      return;
+    }
+    try {
+      const data = await api(`/api/backdrop/themes/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: { name: next },
+      });
+      state.bgThemes = data.themes || [];
+      renderBgSelect(data.background || value);
+      toast('主题已重命名');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
   $('#btn-delete-bg').addEventListener('click', async () => {
     const sel = $('#set-bg');
     const value = sel?.value || 'none';
