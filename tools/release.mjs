@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = 'Floatingice233/DazePlayer';
+const REPO = 'Floatingice233/TingMuni';
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
 const TAG = `v${VERSION}`;
 const INSTALLER = path.join(ROOT, 'dist', `TingMuni-Setup-${VERSION}.exe`);

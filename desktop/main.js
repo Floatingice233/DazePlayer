@@ -56,7 +56,7 @@ const TASKBAR_DEFAULT_ICON_SCALE = 1.15;
 const TASKBAR_MIN_ICON_SCALE = 0.7;
 const TASKBAR_MAX_ICON_SCALE = 1.3;
 let taskbarIconScale = TASKBAR_DEFAULT_ICON_SCALE;
-const UPDATE_REPO = 'Floatingice233/DazePlayer';
+const UPDATE_REPO = 'Floatingice233/TingMuni';
 function clampTaskbarWidth(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return TASKBAR_DEFAULT_WIDTH;

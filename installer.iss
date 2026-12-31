@@ -7,7 +7,7 @@
 #endif
 #define MyAppPublisher "Floatingice233"
 #define MyAppExeName "TingMuni.exe"
-#define MyAppURL "https://github.com/Floatingice233/DazePlayer"
+#define MyAppURL "https://github.com/Floatingice233/TingMuni"
 
 [Setup]
 AppId={{D6A3F0B8-4C2E-4E7B-9F1A-2B3C4D5E6F70}
