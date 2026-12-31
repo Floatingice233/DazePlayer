@@ -116,7 +116,7 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHu
 > 整个程序目录搬到别的位置也能直接用：只要你没手动改过下载目录，它会自动跟着新位置走（改过的以设置为准）。
 > 曲库文件是 `data\library.json`，万一损坏，启动时会自动备份成 `library.json.broken-<时间戳>`，不会静默覆盖。
 
-> 需要系统里有 **ffmpeg**（含 ffprobe）。不在 PATH 里的话，可以在 `config.json` 里写死 `ffmpeg` / `ffprobe` 的绝对路径。
+> 安装版已内置 **ffmpeg / ffprobe**（`ffmpeg\bin\`），无需另行安装；从源码直接运行或自己打包时，需要系统有 ffmpeg，或用 `XJ_FFMPEG` / `XJ_FFPROBE` 指定路径。
 
 设置入口在窗口**右上角的齿轮**。背景主题图片存成程序目录 `backdrops\` 下的文件，主题名称和列表在 `backdrops.json`；旧版单张 `backdrop.jpg` 首次启动会自动迁移成「默认背景」主题。背景下拉菜单里可以切换主题，也可以重命名或删除当前主题。
 界面偏好（主题、主题色、当前背景主题、亚克力强度、音量、播放模式、倍速）与 Cookie 一起保存在程序目录的 `config.json`，不依赖浏览器 localStorage；重启电脑或本地服务端口变化都不会丢。
@@ -139,7 +139,7 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 GitHu
 
 ## 开发
 
-要求：Windows、Node.js 18+、ffmpeg。
+要求：Windows、Node.js 18+、ffmpeg（开发/打包时使用；安装包会内置 ffmpeg）。
 
 ```bat
 npm run dev      :: 只起后端，浏览器打开 http://127.0.0.1:8787 调界面
@@ -151,6 +151,8 @@ npm run icon     :: 重新生成应用图标（需要 Python + Pillow）
 ```
 
 `npm run build` 不需要装任何 npm 依赖：脚本会从镜像下载官方 Electron 运行时（首次约 110MB，缓存在 `tools/.cache`），解压后把 `server.mjs` / `lib` / `web` / `desktop` 放进 `resources/app`，再重命名 exe。
+
+打包时还会把 ffmpeg / ffprobe 复制到 `dist\TingMuni\ffmpeg\bin\`（默认从 PATH 找，找不到时用 `XJ_FFMPEG` / `XJ_FFPROBE` 指定），并带上 ffmpeg 的 LICENSE 和 README；加 `--no-ffmpeg` 可跳过内置。
 
 安装包使用 Inno Setup 6 编译；需要把 `ISCC.exe` 放进 `tools/.cache/inno/`，或设置环境变量 `ISCC`，脚本会读取 `package.json` 的版本号并生成 `dist\TingMuni-Setup-<版本>.exe` 和对应的 `.sha256`。
 

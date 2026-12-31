@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -26,6 +26,17 @@ const RCEDIT = path.join(ROOT, 'tools', '.cache', 'rcedit-x64.exe');
 const DIST = path.join(ROOT, 'dist');
 const EXE_NAME = 'TingMuni.exe';
 const SKIP_DOWNLOAD = process.argv.includes('--skip-download');
+const SKIP_FFMPEG = process.argv.includes('--no-ffmpeg');
+
+function findOnPath(exe) {
+  try {
+    const r = spawnSync('where', [exe], { encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) return '';
+    return (r.stdout || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || '';
+  } catch {
+    return '';
+  }
+}
 
 /** --out <目录> 可以指到工作区外面（工作区目录的权限会让 Chromium 起不来，见 README） */
 function argValue(name) {
@@ -136,6 +147,31 @@ async function main() {
   if (fs.existsSync(iconDir)) copy(iconDir, path.join(APP, 'icons'));
   copy(path.join(ROOT, 'README.md'), path.join(APP, 'README.md'));
 
+  // 4.2) 内置 ffmpeg / ffprobe，安装后无需再单独配置
+  if (!SKIP_FFMPEG) {
+    const ffmpegSrc = process.env.XJ_FFMPEG || findOnPath('ffmpeg.exe') || 'D:\\Tools\\ffmpeg\\bin\\ffmpeg.exe';
+    const ffprobeSrc =
+      process.env.XJ_FFPROBE ||
+      (ffmpegSrc ? path.join(path.dirname(ffmpegSrc), 'ffprobe.exe') : '') ||
+      findOnPath('ffprobe.exe') ||
+      'D:\\Tools\\ffmpeg\\bin\\ffprobe.exe';
+    if (!fs.existsSync(ffmpegSrc) || !fs.existsSync(ffprobeSrc)) {
+      throw new Error('找不到 ffmpeg/ffprobe，无法内置；请设置 XJ_FFMPEG / XJ_FFPROBE，或加 --no-ffmpeg 跳过');
+    }
+    const ffDest = path.join(OUT, 'ffmpeg', 'bin');
+    fs.mkdirSync(ffDest, { recursive: true });
+    copy(ffmpegSrc, path.join(ffDest, 'ffmpeg.exe'));
+    copy(ffprobeSrc, path.join(ffDest, 'ffprobe.exe'));
+    const distRoot = path.resolve(path.dirname(ffmpegSrc), '..');
+    for (const name of ['LICENSE', 'README.txt']) {
+      const src = path.join(distRoot, name);
+      if (fs.existsSync(src)) copy(src, path.join(OUT, 'ffmpeg', name));
+    }
+    log(`  内置 ffmpeg：${(fs.statSync(ffmpegSrc).size / 1048576).toFixed(0)} MB + ${(fs.statSync(ffprobeSrc).size / 1048576).toFixed(0)} MB`);
+  } else {
+    log('  已跳过内置 ffmpeg（--no-ffmpeg）');
+  }
+
   // 4.5) 把图标和版本信息写进 exe（Explorer 里显示的就是它）
   if (fs.existsSync(icon) && (await ensureRcedit())) {
     log('  写入 exe 图标与版本信息 …');
@@ -162,8 +198,9 @@ async function main() {
       '',
       '双击「TingMuni.exe」即可启动，不需要安装、不需要管理员权限。',
       '',
-      '· 曲库、下载、缓存都保存在本文件夹的 data\\ 目录里，整个文件夹拷走就能带走全部数据。',
-      '· 需要系统里有 ffmpeg（已加入 PATH），或者在 config.json 里写死 ffmpeg / ffprobe 的绝对路径。',
+      '· 曲库、缓存保存在 data\\，下载保存在 downloads\\，背景主题在 backdrops\\；整个文件夹拷走就能带走全部数据。',
+      '· 已内置 ffmpeg / ffprobe（ffmpeg\\bin\\），无需另行安装。',
+      '· 内置 ffmpeg 为 GPL v3 构建，许可证和构建信息见 ffmpeg\\LICENSE、ffmpeg\\README.txt。',
       '· 下载目录默认是 data\\downloads，可在界面「设置」里改。',
       '· 想卸载：直接删掉整个文件夹。',
       '',

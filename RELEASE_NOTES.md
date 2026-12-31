@@ -22,5 +22,5 @@
 ## 环境要求
 
 - Windows 10 / 11 x64
-- 播放和选段可直接使用；波形和切片导出需要系统 PATH 中有 `ffmpeg` / `ffprobe`
+- 安装包已内置 `ffmpeg` / `ffprobe`（GPL v3 构建，见安装目录 `ffmpeg\`），播放、波形和切片导出无需另外配置
 - 本地语音识别需要额外的 Python 环境（可选）
