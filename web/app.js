@@ -1598,7 +1598,13 @@ function renderNowView() {
     return;
   }
   t.lyrics.lines.forEach((line, i) => {
-    const node = el('div', 'lyr-line', line.text);
+    const node = el('div', 'lyr-line');
+    const chars = Array.from(line.text || '');
+    if (chars.length) {
+      for (const ch of chars) node.appendChild(el('span', 'lyr-char', ch));
+    } else {
+      node.appendChild(el('span', 'lyr-char', '\u00a0'));
+    }
     node.dataset.i = String(i);
     node.addEventListener('click', () => {
       libAudio.currentTime = (t.start || 0) + line.t;
@@ -1689,6 +1695,35 @@ function reloadActiveQuality() {
   );
 }
 
+/** 当前歌词行的逐字进度（按下一句时间或阅读速度估算） */
+function lyricProgressAt(track, idx, posInClip) {
+  const lines = track?.lyrics?.lines || [];
+  const line = lines[idx];
+  if (!line) return null;
+  const nextT = lines[idx + 1]?.t;
+  const clipEnd = Number(track?.end || track?.duration || 0) - Number(track?.start || 0);
+  const rawGap = Number.isFinite(nextT) && nextT > line.t ? nextT - line.t : Math.max(1, clipEnd - line.t);
+  const len = Array.from(line.text || '').length || 1;
+  const maxRead = Math.max(1.6, Math.min(8, len * 0.3));
+  const gap = rawGap > 0 ? rawGap : maxRead;
+  const duration = Math.max(0.6, Math.min(gap, maxRead));
+  const progress = Math.max(0, Math.min(1, (posInClip - line.t) / duration));
+  return { line, progress, duration, len };
+}
+
+/** 更新当前句的逐字高亮（只给当前句的字符加 done） */
+function updateLyricProgress(posInClip) {
+  const box = $('#now-lyrics');
+  if (!box) return;
+  const info = lyricProgressAt(currentTrack(), state.lyricIndex, posInClip);
+  if (!info) return;
+  const active = box.querySelectorAll('.lyr-line')[state.lyricIndex];
+  if (!active) return;
+  const chars = active.querySelectorAll('.lyr-char');
+  const lit = Math.floor(info.progress * chars.length + 0.0001);
+  chars.forEach((c, i) => c.classList.toggle('done', i < lit));
+}
+
 function highlightLyric(index, force = false) {
   const box = $('#now-lyrics');
   if (!box) return;
@@ -1696,24 +1731,36 @@ function highlightLyric(index, force = false) {
   if (!nodes.length) return;
   if (index === state.lyricIndex && !force) return;
   state.lyricIndex = index;
-  nodes.forEach((n, i) => n.classList.toggle('active', i === index));
+  nodes.forEach((n, i) => {
+    n.classList.toggle('active', i === index);
+    if (i !== index) n.querySelectorAll('.lyr-char.done').forEach((c) => c.classList.remove('done'));
+  });
   const active = nodes[Math.max(0, index)];
   if (active) {
     const top = active.offsetTop - box.clientHeight / 2 + active.clientHeight / 2;
     box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
+  const t = currentTrack();
+  updateLyricProgress(Math.max(0, (libAudio.currentTime || 0) - (t?.start || 0)));
   pushTaskbarLyric();
 }
 
-/** 把当前歌词推给主进程，用于任务栏歌词小窗 */
+/** 把当前歌词与逐字进度推给主进程，用于任务栏歌词小窗 */
 function pushTaskbarLyric() {
   const bridge = window.daze?.taskbar;
   if (!bridge?.update) return;
   const t = currentTrack();
   const lines = t?.lyrics?.lines || [];
-  const idx = Math.max(0, state.lyricIndex);
-  const text = lines.length && lines[idx] ? lines[idx].text : '';
-  bridge.update({ text: t ? text : '', title: t?.title || '', playing: Boolean(libAudio.src && !libAudio.paused) });
+  const idx = state.lyricIndex;
+  const line = lines[idx];
+  const pos = Math.max(0, (libAudio.currentTime || 0) - (t?.start || 0));
+  const info = line ? lyricProgressAt(t, idx, pos) : null;
+  bridge.update({
+    text: t && line ? line.text : '',
+    title: t?.title || '',
+    playing: Boolean(libAudio.src && !libAudio.paused),
+    progress: info ? info.progress : 0,
+  });
 }
 
 function lyricIndexAt(track, posInClip) {
@@ -3235,6 +3282,10 @@ function bindLibAudio() {
     if (t.lyrics?.lines?.length) {
       const idx = lyricIndexAt(t, pos);
       if (idx !== state.lyricIndex) highlightLyric(idx);
+      else {
+        updateLyricProgress(pos);
+        pushTaskbarLyric();
+      }
     }
   });
   libAudio.addEventListener('play', () => {

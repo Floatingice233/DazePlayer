@@ -482,6 +482,7 @@ textarea#lyr-text {
 .lyr-line {
   text-align: center; padding: 7px 10px; font-size: 15px; color: var(--txt-mute);
   border-radius: 9px; cursor: pointer;
+  white-space: pre-wrap;
   transition: color .2s ease, transform .2s ease, font-size .2s ease;
   line-height: 1.55;
 }
@@ -1124,13 +1125,18 @@ body.mode-editor .queue-panel { display: none !important; }
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
 }
 .now-lyrics .lyr-line {
-  text-align: left; padding: 10px 14px; font-size: 18px;
+  text-align: left; padding: 10px 14px; font-size: 18px; white-space: pre-wrap;
   color: var(--txt-mute); border-radius: 10px; line-height: 1.5;
   transition: color .2s ease, font-size .2s ease, background .15s ease;
 }
 .now-lyrics .lyr-line:hover { color: var(--txt-dim); background: var(--hover); }
 .now-lyrics .lyr-line.active {
-  color: var(--accent); font-size: 26px; font-weight: 700; transform: none;
+  color: var(--txt-mute); font-size: 26px; font-weight: 700; transform: none;
+}
+.now-lyrics .lyr-char { transition: color .16s linear, text-shadow .16s linear; }
+.now-lyrics .lyr-line.active .lyr-char.done {
+  color: var(--accent);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .now-lyrics .lyr-empty { padding-top: 90px; }
 

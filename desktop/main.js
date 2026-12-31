@@ -41,12 +41,22 @@ let trayHintShown = false;
 let editorWin = null;
 let taskbarWin = null;
 let taskbarEnabled = false;
-let taskbarData = { text: '', title: '', playing: false };
+let taskbarData = { text: '', title: '', playing: false, progress: 0 };
 let taskbarTheme = 'dark';
 let taskbarThemeCheckedAt = 0;
+let taskbarLayout = null;
+let taskbarLayoutKey = '';
+let taskbarLayoutPending = null;
+let taskbarLayoutPendingKey = '';
+let taskbarLayoutTimer = null;
+let taskbarTopTimer = null;
+let taskbarHwnd = '';
+let taskbarTopFile = '';
 let mediaWatch = null;
 let mediaWatchTimer = null;
 let externalMediaPlaying = false;
+let externalMediaSm = false;
+let externalMediaAudio = false;
 
 /** 可写目录：优先 exe 旁边（绿色版），失败则退回用户数据目录 */
 function pickUserDir() {
@@ -143,6 +153,8 @@ function createWindow(url) {
   win.on('closed', () => {
     win = null;
   });
+  // 点击任务栏时 Windows 可能把任务栏提到歌词窗之上，失焦时立刻重新置顶
+  win.on('blur', reassertTaskbarTop);
 
   // 关闭窗口 = 缩到托盘继续放（可在设置里关掉）
   win.on('close', (ev) => {
@@ -331,22 +343,152 @@ function refreshTaskbarTheme(force = false) {
   sendTaskbarData();
 }
 
-/** 根据主屏任务栏的位置和高度，算出一个贴在任务栏上的小窗位置 */
+function parseTaskbarLayout(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const parts = raw.split(';');
+  const barPart = parts[0] || '';
+  const b = barPart.split(',').map(Number);
+  if (b.length < 4 || b.some((n) => !Number.isFinite(n))) return null;
+  const items = [];
+  for (const part of parts.slice(1)) {
+    if (!part) continue;
+    const [cls, rect] = part.split('|');
+    const r = (rect || '').split(',').map(Number);
+    if (r.length === 4 && r.every((n) => Number.isFinite(n))) items.push({ cls, l: r[0], t: r[1], r: r[2], b: r[3] });
+  }
+  return {
+    bounds: { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1] },
+    items,
+  };
+}
+
+function handleTaskbarLayout(raw) {
+  const next = parseTaskbarLayout(raw);
+  const key = next ? JSON.stringify(next) : '';
+  if (next && taskbarLayoutKey) {
+    const hasTray = next.items.some((i) => i.cls === 'TrayNotifyWnd');
+    const hasTasks = next.items.some((i) => /ReBarWindow32|MSTaskSwWClass/.test(i.cls));
+    if (!hasTray || !hasTasks) return;
+  }
+  if (key === taskbarLayoutKey) {
+    // 回到当前布局：取消尚未生效的临时变化（例如打开开始菜单时任务栏按钮暂时隐藏）
+    taskbarLayoutPendingKey = '';
+    taskbarLayoutPending = null;
+    clearTimeout(taskbarLayoutTimer);
+    taskbarLayoutTimer = null;
+    return;
+  }
+  if (key === taskbarLayoutPendingKey) return;
+  taskbarLayoutPendingKey = key;
+  taskbarLayoutPending = next;
+  clearTimeout(taskbarLayoutTimer);
+  taskbarLayoutTimer = setTimeout(() => {
+    taskbarLayoutTimer = null;
+    if (!taskbarLayoutPendingKey) return;
+    taskbarLayoutKey = taskbarLayoutPendingKey;
+    taskbarLayout = taskbarLayoutPending;
+    taskbarLayoutPendingKey = '';
+    taskbarLayoutPending = null;
+    if (taskbarWin && !taskbarWin.isDestroyed()) repositionTaskbarWindow();
+  }, 1200);
+}
+
+/** 根据任务栏上应用按钮/系统托盘的实际位置，找一块空闲区域放歌词 */
 function taskbarBounds() {
   const d = screen.getPrimaryDisplay();
   const { bounds, workArea } = d;
-  const w = Math.min(620, Math.max(340, Math.round(workArea.width * 0.38)));
-  const rightOffset = Math.round(230);
   const bottomH = bounds.y + bounds.height - (workArea.y + workArea.height);
   const topH = workArea.y - bounds.y;
+  let bar = null;
   if (bottomH > 0) {
-    return { x: bounds.x + bounds.width - w - rightOffset, y: workArea.y + workArea.height, width: w, height: bottomH };
+    bar = { x: bounds.x, y: workArea.y + workArea.height, width: bounds.width, height: bottomH };
+  } else if (topH > 0) {
+    bar = { x: bounds.x, y: bounds.y, width: bounds.width, height: topH };
+  } else {
+    // 任务栏自动隐藏或在左右两侧时，不悬浮一个假的任务栏条
+    return null;
   }
-  if (topH > 0) {
-    return { x: bounds.x + bounds.width - w - rightOffset, y: bounds.y, width: w, height: topH };
+  if (taskbarLayout?.bounds) {
+    const lb = taskbarLayout.bounds;
+    if (lb.width > 20 && lb.height > 20 && Math.abs(lb.y - bar.y) < 4 && Math.abs(lb.height - bar.height) < 4) {
+      bar = lb;
+    }
   }
-  // 任务栏自动隐藏或在左右两侧时，不悬浮一个假的任务栏条
-  return null;
+  let gap = null;
+  if (taskbarLayout?.items?.length) {
+    const intervals = [];
+    for (const it of taskbarLayout.items) {
+      const w = it.r - it.l;
+      if (w < 24 || w > bar.width * 0.8) continue;
+      const l = Math.max(bar.x, it.l);
+      const r = Math.min(bar.x + bar.width, it.r);
+      if (r - l > 24) intervals.push([l, r]);
+    }
+    intervals.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const iv of intervals) {
+      const last = merged[merged.length - 1];
+      if (last && iv[0] <= last[1] + 2) last[1] = Math.max(last[1], iv[1]);
+      else merged.push([...iv]);
+    }
+    const gaps = [];
+    let cursor = bar.x;
+    for (const [l, r] of merged) {
+      if (l - cursor > 80) gaps.push({ left: cursor, right: l, width: l - cursor });
+      cursor = Math.max(cursor, r);
+    }
+    const end = bar.x + bar.width;
+    if (end - cursor > 80) gaps.push({ left: cursor, right: end, width: end - cursor });
+    gaps.sort((a, b) => b.width - a.width);
+    if (gaps.length) {
+      const g = gaps[0];
+      const margin = Math.min(24, Math.max(8, Math.round(g.width * 0.03)));
+      gap = { x: g.left + margin, width: Math.max(80, g.width - margin * 2) };
+    }
+  }
+  if (!gap) {
+    // 读不到任务栏布局时，退回右侧留出系统托盘的默认位置
+    const w = Math.min(620, Math.max(340, Math.round(workArea.width * 0.38)));
+    gap = { x: bar.x + bar.width - w - 230, width: w };
+  }
+  return { x: gap.x, y: bar.y, width: gap.width, height: bar.height };
+}
+
+function windowHandleString(w) {
+  try {
+    const buf = w.getNativeWindowHandle();
+    if (!buf || !buf.length) return '';
+    if (buf.length >= 8) return buf.readBigInt64LE(0).toString();
+    return String(buf.readUInt32LE(0));
+  } catch {
+    return '';
+  }
+}
+
+function writeTaskbarTopState(show) {
+  if (!taskbarTopFile) return;
+  try {
+    fs.writeFileSync(taskbarTopFile, JSON.stringify({ show: Boolean(show), hwnd: taskbarHwnd }), 'utf8');
+  } catch {}
+}
+
+function reassertTaskbarTop() {
+  if (!taskbarWin || taskbarWin.isDestroyed()) return;
+  const shouldShow = taskbarEnabled && Boolean(taskbarData.text) && Boolean(taskbarBounds());
+  if (!shouldShow) {
+    if (taskbarWin.isVisible()) taskbarWin.hide();
+    return;
+  }
+  if (!taskbarWin.isVisible()) {
+    try {
+      taskbarWin.showInactive();
+    } catch {}
+    return;
+  }
+  try {
+    taskbarWin.setAlwaysOnTop(true, 'screen-saver');
+    taskbarWin.moveTop();
+  } catch {}
 }
 
 function updateTaskbarVisibility() {
@@ -354,9 +496,13 @@ function updateTaskbarVisibility() {
   const b = taskbarBounds();
   const show = taskbarEnabled && Boolean(taskbarData.text) && Boolean(b);
   if (show) {
-    taskbarWin.setBounds(b);
-    taskbarWin.showInactive();
+    const cur = taskbarWin.getBounds();
+    if (cur.x !== b.x || cur.y !== b.y || cur.width !== b.width || cur.height !== b.height) taskbarWin.setBounds(b);
+    if (!taskbarWin.isVisible()) taskbarWin.showInactive();
+    writeTaskbarTopState(true);
+    setTimeout(reassertTaskbarTop, 30);
   } else {
+    writeTaskbarTopState(false);
     taskbarWin.hide();
   }
 }
@@ -395,6 +541,8 @@ function createTaskbarWindow() {
   taskbarWin.setAlwaysOnTop(true, 'screen-saver');
   taskbarWin.setSkipTaskbar(true);
   taskbarWin.setIgnoreMouseEvents(true);
+  taskbarHwnd = windowHandleString(taskbarWin);
+  taskbarWin.on('show', reassertTaskbarTop);
   taskbarWin.loadURL(`${serverInfo.url}taskbar.html`);
   taskbarWin.webContents.once('did-finish-load', () => {
     refreshTaskbarTheme(true);
@@ -402,8 +550,14 @@ function createTaskbarWindow() {
     updateTaskbarVisibility();
   });
   taskbarWin.on('closed', () => {
+    clearInterval(taskbarTopTimer);
+    taskbarTopTimer = null;
+    taskbarHwnd = '';
+    writeTaskbarTopState(false);
     taskbarWin = null;
   });
+  clearInterval(taskbarTopTimer);
+  taskbarTopTimer = setInterval(reassertTaskbarTop, 400);
   try {
     screen.on('display-metrics-changed', repositionTaskbarWindow);
     screen.on('display-added', repositionTaskbarWindow);
@@ -420,6 +574,10 @@ function isOwnMediaApp(appId) {
   return /tingmuni/i.test(String(appId || ''));
 }
 
+function isOwnAudioName(name) {
+  return /^(tingmuni|electron)$/i.test(String(name || ''));
+}
+
 function broadcastToWindows(channel, payload) {
   for (const w of [win, editorWin]) {
     if (w && !w.isDestroyed()) {
@@ -430,9 +588,23 @@ function broadcastToWindows(channel, payload) {
   }
 }
 
-function handleMediaSessions(sessions) {
+function handleMediaSessions(sessions, audioRaw) {
   const list = Array.isArray(sessions) ? sessions : [];
-  const external = list.some((s) => !isOwnMediaApp(s?.app) && String(s?.status || '') === 'Playing');
+  const externalSm = list.some((s) => !isOwnMediaApp(s?.app) && String(s?.status || '') === 'Playing');
+  let externalAudio = false;
+  if (typeof audioRaw === 'string' && audioRaw) {
+    for (const part of audioRaw.split(';')) {
+      const [name, , state, kind] = part.split('|');
+      if (state === '1' && kind !== 'sys' && !isOwnAudioName(name)) {
+        externalAudio = true;
+        break;
+      }
+    }
+  }
+  if (externalSm === externalMediaSm && externalAudio === externalMediaAudio) return;
+  externalMediaSm = externalSm;
+  externalMediaAudio = externalAudio;
+  const external = externalSm || externalAudio;
   if (external === externalMediaPlaying) return;
   externalMediaPlaying = external;
   broadcastToWindows('player:external', { playing: external });
@@ -442,13 +614,15 @@ function startMediaWatch() {
   if (mediaWatch && !mediaWatch.killed) return;
   const script = path.join(APP_DIR, 'media-watch.ps1');
   if (!fs.existsSync(script)) return;
+  if (!taskbarTopFile) taskbarTopFile = path.join(app.getPath('temp'), 'tingmuni-taskbar-top.json');
+  writeTaskbarTopState(false);
   const ps = process.env.SystemRoot
     ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
     : 'powershell.exe';
   try {
     mediaWatch = spawn(
       ps,
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script, '-TopFile', taskbarTopFile],
       { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
     );
   } catch {
@@ -467,7 +641,8 @@ function startMediaWatch() {
       try {
         const data = JSON.parse(line);
         const sessions = Array.isArray(data?.sessions) ? data.sessions : data?.sessions ? [data.sessions] : [];
-        handleMediaSessions(sessions);
+        handleMediaSessions(sessions, data?.audio);
+        if (data && data.taskbar !== undefined) handleTaskbarLayout(data.taskbar);
       } catch {}
     }
   });
@@ -757,6 +932,7 @@ function setupIpc() {
       text: String(data?.text || ''),
       title: String(data?.title || ''),
       playing: Boolean(data?.playing),
+      progress: Math.max(0, Math.min(1, Number(data?.progress) || 0)),
     };
     refreshTaskbarTheme();
     sendTaskbarData();
@@ -806,7 +982,11 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     quitting = true;
+    writeTaskbarTopState(false);
     stopMediaWatch();
+    try {
+      if (taskbarTopFile) fs.rmSync(taskbarTopFile, { force: true });
+    } catch {}
   });
 
   app.on('activate', () => {
