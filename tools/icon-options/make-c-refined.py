@@ -118,16 +118,16 @@ def draw_modern_note(bold=False):
     def circle(cx, cy, r):
         d.ellipse([(cx - r) * sc, (cy - r) * sc, (cx + r) * sc, (cy + r) * sc], fill=255)
     if not bold:
-        rect(208, 158, 232, 346, r=8)
-        rect(322, 120, 346, 323, r=8)
+        rect(208, 158, 232, 346)
+        rect(322, 120, 346, 323)
         beam_pts = [(208, 158), (346, 120), (346, 190), (232, 218), (208, 218)]
         d.polygon([(x * sc, y * sc) for x, y in beam_pts], fill=255)
         circle(202, 346, 36)
         circle(313, 323, 36)
         blur = 3.0 * sc
     else:
-        rect(204, 156, 232, 348, r=9)
-        rect(318, 118, 346, 325, r=9)
+        rect(204, 156, 232, 348)
+        rect(318, 118, 346, 325)
         beam_pts = [(204, 156), (346, 118), (346, 188), (232, 220), (204, 220)]
         d.polygon([(x * sc, y * sc) for x, y in beam_pts], fill=255)
         circle(198, 348, 38)
