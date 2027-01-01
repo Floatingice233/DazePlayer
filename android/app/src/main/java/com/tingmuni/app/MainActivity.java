@@ -70,8 +70,6 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_AUDIO = 2002;
     private static final int REQ_NOTIFICATIONS = 2003;
     private static final int REQ_PICK_IMAGE = 2004;
-    private static final String LYRIC_CHANNEL_ID = "tingmuni_lyric";
-    private static final int LYRIC_NOTIFICATION_ID = 1002;
 
     private TingMuniApp app;
     private WebView webView;
@@ -88,7 +86,6 @@ public class MainActivity extends Activity {
     private String coverLoadingUrl = "";
     private Bitmap coverBitmapCurrent = null;
     private JSONObject mediaStateLast = null;
-    private boolean lyricNotificationShown = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -176,7 +173,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (instance == this) instance = null;
-        cancelLyricNotification();
         try {
             if (mediaSession != null) {
                 mediaSession.setActive(false);
@@ -279,7 +275,6 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) {
             }
             KeepAliveService.showRunningNotification();
-            cancelLyricNotification();
             return;
         }
         boolean playing = o.optBoolean("playing", false);
@@ -287,7 +282,6 @@ public class MainActivity extends Activity {
         double durSec = Math.max(0, o.optDouble("duration", 0));
         String artist = o.optString("artist", "");
         String album = o.optString("album", "");
-        String lyric = o.optString("lyric", "").trim();
         String cover = o.optString("cover", "");
         boolean favorite = o.optBoolean("favorite", false);
 
@@ -335,70 +329,6 @@ public class MainActivity extends Activity {
 
         KeepAliveService.showMediaNotification(
                 buildMediaNotification(title, artist, playing, coverBitmapCurrent, favorite));
-        updateLyricNotification(title, lyric);
-    }
-
-    private void ensureLyricChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null) return;
-        if (manager.getNotificationChannel(LYRIC_CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(
-                LYRIC_CHANNEL_ID, "歌词", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("在通知栏单独显示当前歌词");
-        channel.setShowBadge(false);
-        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        manager.createNotificationChannel(channel);
-    }
-
-    /** 系统媒体卡片只有两行文字，歌词单独发一条低优先级通知，显示在媒体卡片下方 */
-    private void updateLyricNotification(String title, String lyric) {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null) return;
-        if (lyric == null || lyric.isEmpty()) {
-            cancelLyricNotification();
-            return;
-        }
-        ensureLyricChannel();
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
-        Intent open = new Intent(this, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent openIntent = PendingIntent.getActivity(this, 0, open, piFlags);
-        Notification.Builder b;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            b = new Notification.Builder(this, LYRIC_CHANNEL_ID);
-        } else {
-            b = new Notification.Builder(this);
-        }
-        b.setSmallIcon(R.drawable.ic_stat_music)
-                .setContentTitle(title.isEmpty() ? "歌词" : title)
-                .setContentText(lyric)
-                .setStyle(new Notification.BigTextStyle().bigText(lyric))
-                .setContentIntent(openIntent)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(false)
-                .setColor(Color.rgb(59, 130, 246))
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(Notification.CATEGORY_STATUS);
-        try {
-            manager.notify(LYRIC_NOTIFICATION_ID, b.build());
-            lyricNotificationShown = true;
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void cancelLyricNotification() {
-        if (!lyricNotificationShown) return;
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) {
-            try {
-                manager.cancel(LYRIC_NOTIFICATION_ID);
-            } catch (Throwable ignored) {
-            }
-        }
-        lyricNotificationShown = false;
     }
 
     private PendingIntent mediaServiceIntent(int requestCode, String action, int flags) {

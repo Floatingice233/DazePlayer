@@ -1466,15 +1466,11 @@ function androidMediaPayload() {
       cover = '';
     }
   }
-  const lines = t?.lyrics?.lines || [];
-  const lineIdx = state.lyricIndex;
-  const lyric = lineIdx >= 0 && lines[lineIdx]?.text ? String(lines[lineIdx].text).trim() : '';
   return {
     hasTrack,
     title: t?.title || '',
     artist: t?.artist || '',
     album: t?.album || '',
-    lyric,
     cover,
     playing: hasTrack && !libAudio.paused,
     position,
@@ -1956,7 +1952,6 @@ function highlightLyric(index, force = false) {
   }
   const t = currentTrack();
   updateLyricProgress(Math.max(0, (libAudio.currentTime || 0) - (t?.start || 0)));
-  notifyMediaState();
   pushTaskbarLyric();
 }
 
