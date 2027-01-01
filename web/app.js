@@ -226,7 +226,8 @@ function sessionPayload() {
     queue: [...state.queue],
     activeId: t ? t.id : null,
     position: t ? Math.round(sessionClipPosition() * 100) / 100 : 0,
-    playing: Boolean(libAudio.src && !libAudio.paused),
+    // 不记录播放状态：下次打开固定停在暂停
+    playing: false,
     queueTitle: state.queueTitle || '',
     view: state.view || 'all',
     sort: state.sort || 'added',
@@ -294,7 +295,8 @@ async function restoreSession() {
     const len = Math.max(0.001, (t.end || t.duration || 0) - (t.start || 0));
     const pos = Math.max(0, Number(saved.position) || 0);
     const startAt = pos >= len - 0.5 ? 0 : pos;
-    playTrack(t, { keepQueue: true, autoplay: Boolean(saved.playing), startAt, silent: true });
+    // 打开时固定为暂停状态，不自动续播
+    playTrack(t, { keepQueue: true, autoplay: false, startAt, silent: true });
   }
   if (saved.nowView && active) showView('now');
   else showView('list');
@@ -3328,6 +3330,12 @@ function showView(name) {
   }
   const hint = $('#tb-hint');
   if (hint) hint.textContent = { list: '曲库', editor: '片段编辑', now: '正在播放' }[name] || '音乐切片';
+  // 安卓端整页滚动：切换列表/正在播放时回到顶部，避免停在上一页的滚动位置
+  if (document.documentElement.classList.contains('android') && name !== 'editor') {
+    try {
+      window.scrollTo(0, 0);
+    } catch {}
+  }
   saveSessionSoon();
 }
 

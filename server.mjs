@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { loadConfig, saveConfig, ensureDirs, WEB_DIR, MEDIA_DIR, ROOT, CACHE_DIR, DATA_DIR, USER_DIR } from './lib/config.mjs';
 import crypto from 'node:crypto';
 import * as store from './lib/store.mjs';
-import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs } from './lib/ffmpeg.mjs';
+import { resolveBinaries, probe, exportClip, uniquePath, runFfmpeg, headerArgs, localizeInput } from './lib/ffmpeg.mjs';
 import { getStreamSpec, probeSource, getWaveform, invalidate, listQualities, defaultQualityPreference } from './lib/media.mjs';
 import { PROVIDERS, detectProvider, resolveUrl, canonicalUrl } from './lib/providers/index.mjs';
 import { parseLyrics, toLrc, fitToClip, fetchOnlineLyrics, fetchNeteaseLyrics, fetchQQLyrics, fetchKugouLyrics } from './lib/lyrics.mjs';
@@ -97,12 +97,14 @@ async function grabCoverFrame(source, at) {
   }
   const tmp = path.join(CACHE_DIR, 'tmp', `frame-${Date.now().toString(36)}.jpg`);
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
+  const src = await localizeInput(input, headers);
+  const hdr = /^https?:\/\//i.test(src.input) ? headerArgs(headers) : [];
   try {
     await runFfmpeg([
       '-nostdin', '-y', '-v', 'error',
       '-ss', String(Math.max(0, Number(at) || 0)),
-      ...headerArgs(headers),
-      '-i', input,
+      ...hdr,
+      '-i', src.input,
       '-frames:v', '1',
       '-vf', 'scale=640:-2',
       '-q:v', '3',
@@ -115,6 +117,7 @@ async function grabCoverFrame(source, at) {
     throw new Error('没能从这段音源截到画面：它可能是纯音频，或视频流不可用');
   } finally {
     fs.rmSync(tmp, { force: true });
+    src.cleanup();
   }
 }
 
