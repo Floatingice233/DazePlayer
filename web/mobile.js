@@ -10,6 +10,22 @@
   const noop = () => {};
   const noopPromise = () => Promise.resolve();
 
+  function webLog(message) {
+    try {
+      bridge?.log?.(String(message));
+    } catch (e) {}
+  }
+  window.addEventListener('error', (e) => {
+    webLog(`window.error ${e.message} @ ${e.filename}:${e.lineno}:${e.colno}`);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    webLog(`unhandledrejection ${e.reason?.stack || e.reason}`);
+  });
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args) => {
+    webLog(`console.error ${args.map((a) => (a && a.stack) || String(a)).join(' ')}`);
+    originalConsoleError(...args);
+  };
   function pickFile() {
     return new Promise((resolve) => {
       if (!bridge || typeof bridge.pickAudio !== 'function') {
@@ -103,6 +119,7 @@
     body.appendChild(mask);
 
     const tbLeft = document.querySelector('.tb-left');
+    const staticMenu = document.getElementById('android-menu-btn');
     if (tbLeft && !document.getElementById('android-menu-btn')) {
       const menu = document.createElement('button');
       menu.id = 'android-menu-btn';
@@ -117,8 +134,13 @@
       });
       tbLeft.insertBefore(menu, tbLeft.firstChild);
     }
+    staticMenu?.addEventListener('click', () => {
+      if (root.classList.contains('sidebar-open')) closeDrawer();
+      else openDrawer();
+    });
 
     const tbRight = document.querySelector('.tb-right');
+    const staticAdd = document.getElementById('android-add-btn');
     if (tbRight && !document.getElementById('android-add-btn')) {
       const add = document.createElement('button');
       add.id = 'android-add-btn';
@@ -134,6 +156,10 @@
       if (settings) tbRight.insertBefore(add, settings);
       else tbRight.appendChild(add);
     }
+    staticAdd?.addEventListener('click', () => {
+      const btn = document.querySelector('#btn-new');
+      if (btn) btn.click();
+    });
 
     function hide(selector) {
       document.querySelectorAll(selector).forEach((el) => el.classList.add('android-hide'));
@@ -313,22 +339,8 @@
     );
     document.addEventListener('ended', () => setScreen(false), true);
 
-    // 空状态里的桌面文案改成手机说法
-    const table = document.querySelector('#track-table');
-    if (table) {
-      new MutationObserver(() => {
-        table.querySelectorAll('.lyr-empty').forEach((el) => {
-          el.innerHTML = el.innerHTML
-            .replace('右键曲目，选「加入歌单…」', '长按曲目，选「加入歌单…」')
-            .replace('点左下角「新增歌曲」开始', '点左上角菜单里的「新增歌曲」开始');
-        });
-      }).observe(table, { childList: true, subtree: true });
-    }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupMobileUi, { once: true });
-  } else {
-    setupMobileUi();
-  }
+  // 脚本在 body 末尾，DOM 已就绪；直接初始化，避免个别 WebView 不触发 DOMContentLoaded
+  setupMobileUi();
 })();

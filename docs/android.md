@@ -41,19 +41,32 @@ ffmpeg 相关能力只在 `arm64-v8a` 上提供：
 
 ## 验证状态
 
-已完成：
+已在 arm64 真机（Redmi 2602BRT18C，Android 16，MIUI）上验证通过：
 
-- `tools/build-android.mjs` 构建成功，产出 65.3 MB APK
-- APK 签名校验通过（v2，Android Debug 证书）
-- `aapt2` 确认 `extractNativeLibs=true`、包名/版本/权限正确
-- `llvm-readelf` 确认 `libnode.so`、ffmpeg / ffprobe、`libtingmuni.so` 都是 64 位对应 ABI，且按 16 KB 页对齐
-- 从 APK 解出 `assets/app` 后运行 `android-bootstrap.mjs`，本地服务能启动、写端口文件、`/api/health` 和 `/api/library` 正常
-- 用无头 Chrome 在 390×844 视口跑过主界面、抽屉、设置、正在播放、新增、编辑、队列、长按菜单、返回键逻辑
+- 首次启动：WebView 加载本地服务页面，菜单、新增、设置、空曲库提示和底部播放条全部正常显示
+- 曲库：通过接口加入一首本地 m4a 后列表正确显示曲目行；删除后回到空状态
+- 播放：单击曲目开始播放，播放条显示歌名、进度和暂停图标，播放时间正常推进；播放条播放/暂停按钮可切换
+- 设置：点击齿轮打开设置面板（通用 / 外观 / 音源与音质 / 关于），关闭按钮与返回键都能关闭
+- 新增歌曲：点击「+」打开新增弹窗；「传入文件」面板文案正确；点击「选择本地文件」能拉起系统文件选择器
+- 导出：长按菜单（contextmenu）里的「导出」调用内置 ffmpeg 完成切片，并写入系统「下载/TingMuni」目录（`/sdcard/Download/TingMuni`）
+- 返回键逻辑：`window.__androidBack()` 在设置打开时关闭弹层并返回 `true`，主界面返回 `false` 由原生层退到后台
+- 内嵌 Node 24 启动、`/api/health`、`/api/library`、`/api/tracks`、内置 ffmpeg 路径识别均正常
 
-尚未完成：
+尚未在真机验证：
 
-- 当前开发机的 Android 模拟器在 QEMU 初始化后立即退出（宿主环境问题），所以还没有在真机/模拟器上点开过 APK；Node 在 Android 上的实际启动、WebView 加载、文件选择器和导出复制仍需真机确认
-- 真机上的 arm64 ffmpeg 执行、前台服务通知、后台播放也没有实际验证
+- 系统文件选择器里真正选中一个文件后的导入流程（选择器本身已能打开，受限于设备无法自动点击系统界面，需要手点确认）
+- 后台播放、前台服务通知
+- 真实手指长按手势（长按菜单逻辑本身已用 contextmenu 事件验证）
+- x86_64 模拟器（本机模拟器无法启动）
+
+### 调试时踩过的坑
+
+- **WebView 主线程被死循环占满**：`web/mobile.js` 里曾用 `MutationObserver` 监听歌曲列表，并在回调里无条件重设 `.lyr-empty` 的 `innerHTML`，导致回调自我触发、主线程 100% 占用。表现是页面能画出首帧，但按钮点击无响应、DOM 更新不刷新、WebView 调试接口的 `Runtime.evaluate` 不返回。修复：删掉这个监听，空状态文案在 `app.js` 渲染时按 `html.android` 直接给出。
+- **`backdrop-filter` 覆盖**：移动端样式中对播放条 / 标题栏写 `backdrop-filter: none !important` 会让部分 WebView 的合成层异常，列表骨架屏卡住不刷新，已移除这些覆盖。
+- **启动模式**：`MainActivity` 必须 `android:launchMode="singleTask"`，否则连续启动会在同一任务里堆叠多个 Activity，屏幕显示的是后创建的那个，容易只画出一部分。
+- **移动端按钮/图标用静态 HTML**：菜单、新增、设置齿轮和播放条图标直接写在 `index.html` 里（内联 SVG），不再依赖 JS 后插入和 `hydrateIcons`，避免 WebView 首帧后不重画这些节点。
+- **硬件加速**：`AndroidManifest.xml` 保持 `android:hardwareAccelerated="true"`。
+- **调试辅助**：可通过 `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` 用 CDP 点击元素、读取状态；部分小米设备禁用了 `adb shell input tap/keyevent`，会报 `INJECT_EVENTS` 权限错误，此时用 CDP `Input.dispatchMouseEvent` 代替。
 
 ## 构建
 

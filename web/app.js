@@ -540,6 +540,9 @@ async function loadLibrary() {
   renderQueue();
   syncEditorTrack();
   saveSessionSoon();
+  if (document.documentElement.classList.contains('android')) {
+    window.TingMuniAndroid?.ready?.();
+  }
 }
 
 function renderSidebar() {
@@ -682,9 +685,14 @@ function renderList() {
 
   if (!list.length) {
     const empty = el('div', 'lyr-empty');
+    const isAndroid = document.documentElement.classList.contains('android');
     empty.innerHTML = state.tracks.length
-      ? '这个歌单还没有歌曲。<br>右键曲目，选「加入歌单…」。'
-      : '还没有歌曲。<br>点左下角「新增歌曲」开始。';
+      ? isAndroid
+        ? '这个歌单还没有歌曲。<br>长按曲目，选「加入歌单…」。'
+        : '这个歌单还没有歌曲。<br>右键曲目，选「加入歌单…」。'
+      : isAndroid
+        ? '还没有歌曲。<br>点左上角菜单里的「新增歌曲」开始。'
+        : '还没有歌曲。<br>点左下角「新增歌曲」开始。';
     table.appendChild(empty);
     return;
   }
@@ -4732,6 +4740,7 @@ async function boot() {
     try {
       await loadLibrary();
     } catch (e) {
+      console.error('editor loadLibrary failed', e);
       toast(e.message, true);
     }
     const trackId = PAGE_PARAMS.get('track');
@@ -4744,10 +4753,11 @@ async function boot() {
     }
   } else {
     showView('list');
-    renderSkeleton();
+    if (!document.documentElement.classList.contains('android')) renderSkeleton();
     try {
       await loadLibrary();
     } catch (e) {
+      console.error('library loadLibrary failed', e);
       toast(e.message, true);
     }
     await restoreSession();

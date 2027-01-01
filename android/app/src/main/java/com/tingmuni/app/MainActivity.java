@@ -38,6 +38,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String TAG = "TingMuni";
@@ -64,6 +65,8 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(11, 13, 19));
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -126,13 +129,10 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(false);
         settings.setTextZoom(100);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setUserAgentString(settings.getUserAgentString() + " TingMuniAndroid/1.0");
-
-        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
-            WebView.setWebContentsDebuggingEnabled(true);
-        }
 
         webView.addJavascriptInterface(new Bridge(), "TingMuniAndroid");
 
@@ -154,7 +154,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                loadingView.setVisibility(View.GONE);
+                view.requestFocus();
+                view.postInvalidateOnAnimation();
             }
 
             @Override
@@ -192,6 +193,9 @@ public class MainActivity extends Activity {
     }
 
     private void loadApp(int port) {
+        loadingView.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
+        webView.requestFocus();
         webView.loadUrl("http://127.0.0.1:" + port + "/?android=1");
     }
 
@@ -467,6 +471,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void toast(String message) {
             MainActivity.this.toast(message);
+        }
+
+        @JavascriptInterface
+        public void log(String message) {
+            try {
+                File log = new File(app.getUserDir(), "web.log");
+                synchronized (MainActivity.class) {
+                    try (FileOutputStream out = new FileOutputStream(log, true)) {
+                        out.write((String.valueOf(message) + "\n").getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(() -> {
+                if (webView == null) return;
+                loadingView.setVisibility(View.GONE);
+                webView.setVisibility(View.VISIBLE);
+                webView.requestFocus();
+                webView.postInvalidateOnAnimation();
+            });
         }
     }
 }

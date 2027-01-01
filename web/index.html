@@ -36,6 +36,7 @@
 
   <header class="titlebar" id="titlebar">
     <div class="tb-left">
+      <button class="tb-btn android-only" id="android-menu-btn" title="菜单" aria-label="菜单"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <img class="tb-logo" src="/note.png" alt="" />
       <span class="tb-name" aria-label="TingMuni">
         <img class="wm wm-white" src="/wordmark-white.png" alt="TingMuni" />
@@ -45,7 +46,8 @@
       <span class="tb-hint" id="tb-hint">曲库</span>
     </div>
     <div class="tb-right" id="tb-controls">
-      <button class="tb-btn" id="tb-settings" title="设置" aria-label="设置"><span data-icon="gear"></span></button>
+      <button class="tb-btn android-only" id="android-add-btn" title="新增歌曲" aria-label="新增歌曲"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="tb-btn" id="tb-settings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M10.7 2.5h2.6l.4 2.2 1.6.7 2-.9 1.8 1.8-1.1 1.9.7 1.6 2.2.4v2.6l-2.2.4-.7 1.6 1.1 1.9-1.8 1.8-2-.9-1.6.7-.4 2.2h-2.6l-.4-2.2-1.6-.7-2 .9-1.8-1.8 1.1-1.9-.7-1.6-2.2-.4v-2.6l2.2-.4.7-1.6-1.1-1.9 1.8-1.8 2 .9 1.6-.7zM12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z"/></svg></button>
       <button class="tb-btn" id="tb-min" title="最小化" aria-label="最小化"><span data-icon="winMin"></span></button>
       <button class="tb-btn" id="tb-max" title="最大化" aria-label="最大化"><span data-icon="winMax"></span></button>
       <button class="tb-btn tb-close" id="tb-close" title="关闭" aria-label="关闭"><span data-icon="winClose"></span></button>
@@ -117,6 +119,12 @@
         <button id="batch-done" class="primary small">完成</button>
       </div>
       <div class="track-table" id="track-table"></div>
+      <script>
+        if (document.documentElement.classList.contains('android')) {
+          document.getElementById('track-table').innerHTML =
+            '<div class="lyr-empty">还没有歌曲。<br>点左上角菜单里的「新增歌曲」开始。</div>';
+        }
+      </script>
     </section>
 
     <section id="view-now" class="view now-view hidden" aria-label="正在播放">
@@ -137,7 +145,7 @@
 <footer class="playbar">
   <div class="bar" id="pb-bar" role="slider" aria-label="播放进度" tabindex="0"><div class="bar-fill" id="pb-fill"></div><div class="bar-dot" id="pb-dot"></div></div>
   <div class="pb-left">
-    <div class="pb-cover" id="pb-cover" title="查看正在播放"><span data-icon="music"></span></div>
+    <div class="pb-cover" id="pb-cover" title="查看正在播放"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/><path d="M19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/><path d="M9 18.5V7l10-2v11.5"/></svg></div>
     <div class="pb-info">
       <div class="pb-meta" id="pb-meta" title="查看正在播放">
         <div class="pb-title" id="pb-title">尚未播放</div>
@@ -156,13 +164,13 @@
   </div>
   <div class="pb-center">
     <div class="pb-buttons">
-      <button id="pb-prev" class="round small" title="上一首（P）"><span data-icon="prev"></span></button>
-      <button id="pb-play" class="round" title="播放 / 暂停（空格）"><span data-icon="play"></span></button>
-      <button id="pb-next" class="round small" title="下一首（N）"><span data-icon="next"></span></button>
+      <button id="pb-prev" class="round small" title="上一首（P）"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.2 5v14L8.4 12z" fill="currentColor" stroke="none"/><rect x="5.4" y="5" width="2.6" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button>
+      <button id="pb-play" class="round" title="播放 / 暂停（空格）"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.4 4.6v14.8L19.8 12z" fill="currentColor" stroke="none"/></svg></button>
+      <button id="pb-next" class="round small" title="下一首（N）"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 5v14L15.6 12z" fill="currentColor" stroke="none"/><rect x="16" y="5" width="2.6" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button>
     </div>
   </div>
   <div class="pb-right">
-    <button id="pb-mode" class="icon-btn" title="播放模式"><span data-icon="repeat"></span></button>
+    <button id="pb-mode" class="icon-btn" title="播放模式"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3 3-3 3"/><path d="M20 6.5H8.5A4.5 4.5 0 0 0 4 11"/><path d="M7 20.5l-3-3 3-3"/><path d="M4 17.5h11.5A4.5 4.5 0 0 0 20 13"/></svg></button>
     <span class="plain-select">
       <select id="rate" title="播放速度" aria-label="播放速度">
         <option value="0.75">0.75×</option>
@@ -179,7 +187,7 @@
     </span>
     <button class="icon-btn" id="vol-ico" title="静音 / 取消静音"><span data-icon="volume"></span></button>
     <input id="vol" type="range" min="0" max="100" value="100" aria-label="音量" />
-    <button class="icon-btn" id="btn-queue" title="播放队列"><span data-icon="queue"></span></button>
+    <button class="icon-btn" id="btn-queue" title="播放队列"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h11M4 12h11M4 17.5h7"/><path d="M16 13.2v6.6l5-3.3z" fill="currentColor" stroke="none"/></svg></button>
   </div>
   </footer>
 </div>
