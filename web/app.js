@@ -1339,6 +1339,7 @@ function renderQueue() {
   }
   shown.forEach((t) => {
     const row = el('div', 'q-row');
+    row.dataset.id = t.id;
     if (t.id === state.activeId) row.classList.add('active');
     const idx = el('div', 'q-idx');
     if (t.id === state.activeId) idx.innerHTML = window.iconHtml('play');

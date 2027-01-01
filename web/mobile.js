@@ -357,8 +357,25 @@
     document.addEventListener('touchmove', cancelPress, { passive: true });
     document.addEventListener('touchcancel', cancelPress, { passive: true });
 
-    // 歌单里左右滑动歌曲行：滑过一定距离后沿滑动方向继续移出并淡出，然后从歌单移除
+    // 左右滑动歌曲行：歌单详情和播放队列里可用，滑过阈值后沿滑动方向继续移出并淡出再移除
+    // 歌单移除后有「撤回」提示；播放队列移除不提示
     let swipeDrag = null;
+
+    function swipeRowInfo(row) {
+      if (!row) return null;
+      if (row.matches('#queue-list .q-row')) {
+        const id = row.dataset.id;
+        return id ? { kind: 'queue', id } : null;
+      }
+      if (row.matches('#track-table .tr')) {
+        if (typeof state === 'undefined' || state.batch) return null;
+        const view = state.view || 'all';
+        if (!view.startsWith('playlist:')) return null;
+        const id = row.dataset.id;
+        return id ? { kind: 'playlist', id } : null;
+      }
+      return null;
+    }
 
     document.addEventListener(
       'pointerdown',
@@ -366,15 +383,14 @@
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         const target = ev.target;
         if (!target || !target.closest) return;
-        const row = target.closest('#track-table .tr');
+        const row = target.closest('#track-table .tr, #queue-list .q-row');
         if (!row) return;
-        if (typeof state === 'undefined' || state.batch) return;
-        const view = state.view || 'all';
-        if (!view.startsWith('playlist:')) return; // 只在歌单里启用
-        if (target.closest('button, input, select, a, .tr-acts, .tr-check')) return;
-        if (!row.dataset.id) return;
+        if (target.closest('button, input, select, a, .tr-acts, .tr-check, .q-remove')) return;
+        const info = swipeRowInfo(row);
+        if (!info) return;
         swipeDrag = {
           row,
+          info,
           id: ev.pointerId,
           startX: ev.clientX,
           startY: ev.clientY,
@@ -425,12 +441,19 @@
       const row = d.row;
       const threshold = Math.min(110, d.rect.width * 0.3);
       if (Math.abs(d.off) >= threshold) {
-        // 超过阈值：沿滑动方向继续滑出并淡出，然后从歌单移除
+        // 超过阈值：沿滑动方向继续滑出并淡出，然后移除
         const out = d.dir * (d.rect.width + 60);
         row.style.transition = 'transform .22s ease-out, opacity .22s ease-out';
         row.style.transform = `translateX(${out}px)`;
         row.style.opacity = '0';
-        const id = row.dataset.id;
+        const info = d.info;
+        if (info.kind === 'queue') {
+          setTimeout(() => {
+            removeFromQueue(info.id);
+          }, 230);
+          return;
+        }
+        const id = info.id;
         const plId = String(state.view || '').slice('playlist:'.length);
         const pl = state.playlists.find((p) => p.id === plId);
         const idx = pl ? pl.trackIds.indexOf(id) : -1;

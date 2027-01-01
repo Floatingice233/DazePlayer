@@ -217,6 +217,14 @@ html.android .tr {
   touch-action: pan-y;
 }
 
+html.android #queue-list .q-row {
+  touch-action: pan-y;
+}
+
+html.android #queue-panel .queue-list {
+  overflow-x: hidden;
+}
+
 html.android .tr:active {
   background: var(--hover);
 }
