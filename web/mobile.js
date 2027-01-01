@@ -102,6 +102,46 @@
 
   window.__androidSaved = noop;
 
+  // 安卓系统媒体卡片（通知栏 / 锁屏 / 控制中心）发来的操作
+  window.__androidMediaAction = (action) => {
+    try {
+      if (action === 'play') {
+        if (!libAudio.src) {
+          const first = visibleTracks()[0];
+          if (first) playTrack(first);
+        } else if (libAudio.paused) {
+          libAudio.play().catch((e) => toast(`播放失败：${e.message}`, true));
+        }
+      } else if (action === 'pause') {
+        libAudio.pause();
+      } else if (action === 'next') {
+        playNext(false);
+      } else if (action === 'prev') {
+        playPrev();
+      } else if (action === 'stop') {
+        stopPlayback();
+      } else if (action === 'like') {
+        if (state.activeId) toggleFavorite(state.activeId);
+      }
+    } catch (e) {
+      webLog(`media action failed ${e}`);
+    }
+  };
+
+  window.__androidMediaSeek = (seconds) => {
+    try {
+      const t = currentTrack();
+      if (!t || !libAudio.src) return;
+      const start = t.start || 0;
+      const len = Math.max(0.001, (t.end || t.duration || 0) - start);
+      const pos = Math.max(0, Math.min(len - 0.05, Number(seconds) || 0));
+      libAudio.currentTime = start + pos;
+      notifyMediaState();
+    } catch (e) {
+      webLog(`media seek failed ${e}`);
+    }
+  };
+
   function setupMobileUi() {
     const root = document.documentElement;
     const body = document.body;
@@ -113,10 +153,12 @@
       root.classList.remove('sidebar-open');
     }
 
-    const mask = document.createElement('div');
-    mask.id = 'android-drawer-mask';
-    mask.addEventListener('click', closeDrawer);
-    body.appendChild(mask);
+  const mask = document.createElement('div');
+  mask.id = 'android-drawer-mask';
+  mask.addEventListener('click', closeDrawer);
+  // 遮罩必须和侧栏在同一个层叠上下文里：背景主题下 .app 会形成独立层叠上下文，
+  // 若把遮罩挂在 body 上，它会盖住整个 .app（包括侧栏），导致抽屉变暗且无法点击
+  (document.querySelector('.app') || body).appendChild(mask);
 
     const tbLeft = document.querySelector('.tb-left');
     const staticMenu = document.getElementById('android-menu-btn');

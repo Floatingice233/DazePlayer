@@ -2,17 +2,28 @@ package com.tingmuni.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.media.MediaMetadataRetriever;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -33,12 +44,19 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String TAG = "TingMuni";
@@ -51,10 +69,22 @@ public class MainActivity extends Activity {
     private TextView loadingView;
     private ValueCallback<Uri[]> fileChooserCallback;
 
+    private static MainActivity instance;
+    private MediaSession mediaSession;
+    private final Handler mediaHandler = new Handler(Looper.getMainLooper());
+    private ExecutorService mediaExecutor;
+    private final Map<String, Bitmap> coverCache = new HashMap<>();
+    private String coverUrlCurrent = "";
+    private String coverLoadingUrl = "";
+    private Bitmap coverBitmapCurrent = null;
+    private JSONObject mediaStateLast = null;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         app = (TingMuniApp) getApplication();
+        instance = this;
+        mediaExecutor = Executors.newSingleThreadExecutor();
 
         Window window = getWindow();
         window.setStatusBarColor(Color.rgb(11, 13, 19));
@@ -83,6 +113,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         configureWebView();
+        initMediaSession();
         startKeepAliveService();
         requestNotificationPermissionIfNeeded();
 
@@ -104,6 +135,278 @@ public class MainActivity extends Activity {
             startForegroundService(service);
         } else {
             startService(service);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (instance == this) instance = null;
+        try {
+            if (mediaSession != null) {
+                mediaSession.setActive(false);
+                mediaSession.release();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (mediaExecutor != null) mediaExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    /** 通知栏按钮 -> 前台服务 -> Activity -> WebView */
+    static void onServiceMediaAction(String action) {
+        MainActivity activity = instance;
+        if (activity != null) activity.handleMediaAction(action);
+    }
+
+    private void handleMediaAction(String action) {
+        if (KeepAliveService.ACTION_MEDIA_PLAY.equals(action)) dispatchMediaAction("play");
+        else if (KeepAliveService.ACTION_MEDIA_PAUSE.equals(action)) dispatchMediaAction("pause");
+        else if (KeepAliveService.ACTION_MEDIA_NEXT.equals(action)) dispatchMediaAction("next");
+        else if (KeepAliveService.ACTION_MEDIA_PREV.equals(action)) dispatchMediaAction("prev");
+        else if (KeepAliveService.ACTION_MEDIA_STOP.equals(action)) dispatchMediaAction("stop");
+        else if (KeepAliveService.ACTION_MEDIA_LIKE.equals(action)) dispatchMediaAction("like");
+    }
+
+    private void initMediaSession() {
+        mediaSession = new MediaSession(this, "TingMuni");
+        mediaSession.setCallback(new MediaSession.Callback() {
+            @Override
+            public void onPlay() {
+                dispatchMediaAction("play");
+            }
+
+            @Override
+            public void onPause() {
+                dispatchMediaAction("pause");
+            }
+
+            @Override
+            public void onSkipToNext() {
+                dispatchMediaAction("next");
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                dispatchMediaAction("prev");
+            }
+
+            @Override
+            public void onStop() {
+                dispatchMediaAction("stop");
+            }
+
+            @Override
+            public void onSeekTo(long pos) {
+                dispatchMediaSeek(pos / 1000.0);
+            }
+
+            @Override
+            public void onCustomAction(String action, Bundle extras) {
+                if ("like".equals(action)) dispatchMediaAction("like");
+                else if ("close".equals(action)) dispatchMediaAction("stop");
+            }
+        }, mediaHandler);
+    }
+
+    private void dispatchMediaAction(String action) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "window.__androidMediaAction && window.__androidMediaAction("
+                    + JSONObject.quote(action) + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private void dispatchMediaSeek(double seconds) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "window.__androidMediaSeek && window.__androidMediaSeek(" + seconds + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    /** 由页面通过桥接上报当前播放状态（JSON），在这里更新系统媒体卡片 */
+    private void applyMediaState(JSONObject o) {
+        if (mediaSession == null) return;
+        mediaStateLast = o;
+        boolean hasTrack = o.optBoolean("hasTrack", false);
+        String title = o.optString("title", "");
+        if (!hasTrack || title.isEmpty()) {
+            coverUrlCurrent = "";
+            coverBitmapCurrent = null;
+            try {
+                mediaSession.setActive(false);
+                mediaSession.setPlaybackState(new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_STOPPED, 0, 0f)
+                        .build());
+                mediaSession.setMetadata(null);
+            } catch (Throwable ignored) {
+            }
+            KeepAliveService.showRunningNotification();
+            return;
+        }
+        boolean playing = o.optBoolean("playing", false);
+        double posSec = Math.max(0, o.optDouble("position", 0));
+        double durSec = Math.max(0, o.optDouble("duration", 0));
+        String artist = o.optString("artist", "");
+        String album = o.optString("album", "");
+        String cover = o.optString("cover", "");
+        boolean favorite = o.optBoolean("favorite", false);
+
+        if (!cover.equals(coverUrlCurrent)) {
+            coverUrlCurrent = cover;
+            coverBitmapCurrent = cover.isEmpty() ? null : coverCache.get(cover);
+            if (!cover.isEmpty() && coverBitmapCurrent == null) loadCover(cover);
+        }
+
+        MediaMetadata.Builder mb = new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, Math.round(durSec * 1000));
+        if (coverBitmapCurrent != null) {
+            mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, coverBitmapCurrent);
+            mb.putBitmap(MediaMetadata.METADATA_KEY_ART, coverBitmapCurrent);
+        }
+        try {
+            mediaSession.setMetadata(mb.build());
+        } catch (Throwable ignored) {
+        }
+
+        long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
+                | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO
+                | PlaybackState.ACTION_STOP;
+        int state = playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+        try {
+            mediaSession.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(actions)
+                    .setState(state, Math.round(posSec * 1000), playing ? 1.0f : 0f)
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(
+                            "like",
+                            favorite ? "取消喜欢" : "喜欢",
+                            favorite ? R.drawable.ic_media_liked : R.drawable.ic_media_like).build())
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(
+                            "close",
+                            "关闭",
+                            R.drawable.ic_media_close).build())
+                    .build());
+            mediaSession.setActive(true);
+        } catch (Throwable ignored) {
+        }
+
+        KeepAliveService.showMediaNotification(
+                buildMediaNotification(title, artist, playing, coverBitmapCurrent, favorite));
+    }
+
+    private PendingIntent mediaServiceIntent(int requestCode, String action, int flags) {
+        Intent intent = new Intent(this, KeepAliveService.class);
+        intent.setAction(action);
+        return PendingIntent.getService(this, requestCode, intent, flags);
+    }
+
+    private Notification buildMediaNotification(String title, String artist, boolean playing, Bitmap cover, boolean favorite) {
+        KeepAliveService.ensureChannel(this);
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
+
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openIntent = PendingIntent.getActivity(this, 0, open, piFlags);
+
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            b = new Notification.Builder(this, KeepAliveService.CHANNEL_ID);
+        } else {
+            b = new Notification.Builder(this);
+        }
+        b.setSmallIcon(R.drawable.ic_stat_music)
+                .setContentTitle(title)
+                .setContentText(artist)
+                .setContentIntent(openIntent)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setColor(Color.rgb(59, 130, 246))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setStyle(new Notification.MediaStyle()
+                        .setMediaSession(mediaSession.getSessionToken())
+                        .setShowActionsInCompactView(1, 2, 3));
+        if (cover != null) b.setLargeIcon(cover);
+
+        Notification.Action like = new Notification.Action.Builder(
+                Icon.createWithResource(this, favorite ? R.drawable.ic_media_liked : R.drawable.ic_media_like),
+                favorite ? "取消喜欢" : "喜欢",
+                mediaServiceIntent(11, KeepAliveService.ACTION_MEDIA_LIKE, piFlags)).build();
+        Notification.Action prev = new Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_media_prev),
+                "上一首",
+                mediaServiceIntent(12, KeepAliveService.ACTION_MEDIA_PREV, piFlags)).build();
+        Notification.Action toggle = new Notification.Action.Builder(
+                Icon.createWithResource(this, playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play),
+                playing ? "暂停" : "播放",
+                mediaServiceIntent(13, playing ? KeepAliveService.ACTION_MEDIA_PAUSE : KeepAliveService.ACTION_MEDIA_PLAY, piFlags)).build();
+        Notification.Action next = new Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_media_next),
+                "下一首",
+                mediaServiceIntent(14, KeepAliveService.ACTION_MEDIA_NEXT, piFlags)).build();
+        Notification.Action close = new Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_media_close),
+                "关闭",
+                mediaServiceIntent(15, KeepAliveService.ACTION_MEDIA_STOP, piFlags)).build();
+        b.addAction(like).addAction(prev).addAction(toggle).addAction(next).addAction(close);
+        return b.build();
+    }
+
+    private void loadCover(String url) {
+        if (mediaExecutor == null || mediaExecutor.isShutdown()) return;
+        if (url.equals(coverLoadingUrl)) return;
+        coverLoadingUrl = url;
+        mediaExecutor.execute(() -> {
+            Bitmap bmp = fetchCoverBitmap(url);
+            mediaHandler.post(() -> {
+                if (url.equals(coverLoadingUrl)) coverLoadingUrl = "";
+                if (bmp != null) {
+                    if (coverCache.size() > 10) coverCache.clear();
+                    coverCache.put(url, bmp);
+                }
+                if (url.equals(coverUrlCurrent) && bmp != null) {
+                    coverBitmapCurrent = bmp;
+                    if (mediaStateLast != null) applyMediaState(mediaStateLast);
+                }
+            });
+        });
+    }
+
+    private Bitmap fetchCoverBitmap(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(12000);
+            conn.setInstanceFollowRedirects(true);
+            try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                byte[] data = out.toByteArray();
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                int sample = 1;
+                int max = Math.max(bounds.outWidth, bounds.outHeight);
+                while (max / sample > 720) sample *= 2;
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "cover fetch failed", e);
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 
@@ -495,6 +798,15 @@ public class MainActivity extends Activity {
                 webView.requestFocus();
                 webView.postInvalidateOnAnimation();
             });
+        }
+
+        @JavascriptInterface
+        public void mediaState(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                mediaHandler.post(() -> applyMediaState(o));
+            } catch (Throwable ignored) {
+            }
         }
     }
 }

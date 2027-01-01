@@ -1236,6 +1236,7 @@ async function toggleFavorite(id) {
   renderList();
   updatePlaybarLike();
   pushTaskbarLyric();
+  notifyMediaState();
   toast(t.favorite ? '已加入「我喜欢」' : '已从「我喜欢」中移除');
 }
 
@@ -1441,7 +1442,46 @@ function toggleQueuePanel(force) {
   }
 }
 
-/** 把播放状态告诉主进程（托盘提示与菜单要用） */
+let lastMediaNotifyAt = 0;
+
+/** 安卓系统媒体卡片需要的信息（封面用绝对地址，供原生层下载） */
+function androidMediaPayload() {
+  const t = currentTrack();
+  const hasTrack = Boolean(t && libAudio.src);
+  const start = t?.start || 0;
+  const end = t?.end || t?.duration || 0;
+  const duration = t ? Math.max(0.1, end - start) : 0;
+  const raw = hasTrack ? (libAudio.currentTime || 0) - start : 0;
+  const position = Math.max(0, Math.min(duration, raw));
+  let cover = '';
+  if (t?.cover) {
+    try {
+      cover = new URL(coverUrl(t.cover), location.origin).href;
+    } catch {
+      cover = '';
+    }
+  }
+  return {
+    hasTrack,
+    title: t?.title || '',
+    artist: t?.artist || '',
+    album: t?.album || '',
+    cover,
+    playing: hasTrack && !libAudio.paused,
+    position,
+    duration,
+    favorite: Boolean(t?.favorite),
+  };
+}
+
+function notifyMediaState() {
+  if (!document.documentElement.classList.contains('android')) return;
+  try {
+    window.TingMuniAndroid?.mediaState?.(JSON.stringify(androidMediaPayload()));
+  } catch {}
+}
+
+/** 把播放状态告诉主进程（托盘提示与菜单要用），安卓端同时更新系统媒体卡片 */
 function notifyPlayerState() {
   if (WINDOW_MODE !== 'library') return;
   const t = currentTrack();
@@ -1450,6 +1490,7 @@ function notifyPlayerState() {
     artist: t?.artist || '',
     playing: Boolean(libAudio.src && !libAudio.paused),
   });
+  notifyMediaState();
 }
 
 /** 其他播放器正在播放时，暂停本地曲库与编辑器试听 */
@@ -1535,7 +1576,8 @@ async function openStatsDialog() {
     .map((d, i, arr) => {
       const pct = d.seconds > 0 ? Math.max(4, Math.round((d.seconds / maxDay) * 100)) : 0;
       const fullLabel = d.date.slice(5);
-      const label = i === 0 || i === arr.length - 1 || i % 7 === 0 ? fullLabel : '';
+      // 靠近末尾时跳过每周刻度，避免和最后一天的日期挤在一起
+      const label = i === 0 || i === arr.length - 1 || (i % 7 === 0 && arr.length - 1 - i > 2) ? fullLabel : '';
       const tip = `${fullLabel} · ${fmtHumanDuration(d.seconds)} · ${d.plays} 次播放`;
       return `<div class="stat-bar-col" title="${escapeHtml(tip)}"><div class="stat-bar-track"><div class="stat-bar-fill" style="height:${pct}%"></div></div><div class="stat-bar-date">${label}</div></div>`;
     })
@@ -4078,11 +4120,18 @@ function bindLibAudio() {
       onClipEnd();
       return;
     }
-    const pos = Math.max(0, libAudio.currentTime - start);
-    const pct = Math.max(0, Math.min(100, (pos / len) * 100));
-    $('#pb-fill').style.width = `${pct}%`;
-    $('#pb-dot').style.left = `${pct}%`;
-    $('#pb-now').textContent = fmt(pos);
+  const pos = Math.max(0, libAudio.currentTime - start);
+  const pct = Math.max(0, Math.min(100, (pos / len) * 100));
+  $('#pb-fill').style.width = `${pct}%`;
+  $('#pb-dot').style.left = `${pct}%`;
+  $('#pb-now').textContent = fmt(pos);
+
+  // 系统媒体卡片的进度：播放中每 2 秒校正一次（卡片本身会按速度自动走）
+  const nowMs = Date.now();
+  if (!libAudio.paused && nowMs - lastMediaNotifyAt >= 2000) {
+    lastMediaNotifyAt = nowMs;
+    notifyMediaState();
+  }
 
     if (t.lyrics?.lines?.length) {
       const idx = lyricIndexAt(t, pos);
@@ -4123,7 +4172,10 @@ function bindLibAudio() {
     notifyPlayerState();
     saveSessionSoon();
   });
-  libAudio.addEventListener('seeked', () => saveSessionSoon());
+  libAudio.addEventListener('seeked', () => {
+    saveSessionSoon();
+    notifyMediaState();
+  });
   libAudio.addEventListener('error', () => {
     if (libAudio.src) toast('暂时无法播放：音源可能已失效，请在该曲目的「编辑」中重新解析', true);
   });
