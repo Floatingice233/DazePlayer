@@ -7,6 +7,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
 
     private TingMuniApp app;
     private WebView webView;
+    private FrameLayout rootView;
     private TextView loadingView;
     private ValueCallback<Uri[]> fileChooserCallback;
 
@@ -90,14 +92,14 @@ public class MainActivity extends Activity {
         window.setStatusBarColor(Color.rgb(11, 13, 19));
         window.setNavigationBarColor(Color.rgb(11, 13, 19));
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(11, 13, 19));
+        rootView = new FrameLayout(this);
+        rootView.setBackgroundColor(Color.rgb(11, 13, 19));
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(11, 13, 19));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
-        root.addView(webView, new FrameLayout.LayoutParams(
+        rootView.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -107,11 +109,14 @@ public class MainActivity extends Activity {
         loadingView.setTextSize(15);
         loadingView.setGravity(Gravity.CENTER);
         loadingView.setPadding(48, 48, 48, 48);
-        root.addView(loadingView, new FrameLayout.LayoutParams(
+        rootView.addView(loadingView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        setContentView(root);
+        setContentView(rootView);
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        applySystemBars(!night);
         configureWebView();
         initMediaSession();
         startKeepAliveService();
@@ -136,6 +141,27 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
+    }
+
+    /** 状态栏 / 导航栏跟随页面主题：浅色主题白底深色图标，深色主题深底浅色图标 */
+    private void applySystemBars(boolean light) {
+        Window window = getWindow();
+        int color = light ? Color.rgb(255, 255, 255) : Color.rgb(18, 20, 28);
+        window.setStatusBarColor(color);
+        window.setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+        View decor = window.getDecorView();
+        int flags = decor.getSystemUiVisibility();
+        int lightFlags = 0;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        flags = light ? (flags | lightFlags) : (flags & ~lightFlags);
+        decor.setSystemUiVisibility(flags);
+        if (rootView != null) rootView.setBackgroundColor(color);
+        if (webView != null) webView.setBackgroundColor(color);
     }
 
     @Override
@@ -807,6 +833,11 @@ public class MainActivity extends Activity {
                 mediaHandler.post(() -> applyMediaState(o));
             } catch (Throwable ignored) {
             }
+        }
+
+        @JavascriptInterface
+        public void setSystemBars(String theme) {
+            runOnUiThread(() -> applySystemBars("light".equals(theme)));
         }
     }
 }

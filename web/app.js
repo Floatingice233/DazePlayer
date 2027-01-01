@@ -80,6 +80,9 @@ function resolveTheme(pref) {
 function applyTheme(pref = 'auto', persist = true) {
   const theme = resolveTheme(pref);
   document.documentElement.dataset.theme = theme;
+  try {
+    window.TingMuniAndroid?.setSystemBars?.(theme);
+  } catch {}
   if (persist) {
     localStorage.setItem('xj.theme', pref);
     savePref({ theme: pref });
