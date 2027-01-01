@@ -89,11 +89,12 @@ ffmpeg 相关能力只在 `arm64-v8a` 上提供：
 
 ## 构建
 
-需要准备：
+需要准备（本机默认都放在 `D:\Tools\Android\` 下，路径都是 ASCII）：
 
-- JDK 21（建议放在 ASCII 路径，例如 `D:\AndroidJdk21`）
-- Android SDK 35、Build-Tools 35.0.0、NDK 27.1.12297006、CMake 3.22.1
-- Gradle 8.11.1
+- JDK 21（`D:\Tools\Android\jdk21`，也可用 `JAVA_HOME` 指定）
+- Android SDK 35、Build-Tools 35.0.0、NDK 27.1.12297006、CMake 3.22.1（`D:\Tools\Android\sdk`，也可用 `ANDROID_HOME` 指定）
+- Gradle 8.11.1（`D:\Tools\Android\gradle\gradle-8.11.1`，缓存/依赖在 `D:\Tools\Android\gradle-home`，临时目录 `D:\Tools\Android\temp`）
+- 也可用环境变量 `ANDROID_TOOLS_DIR` 把整个工具目录指到别处
 - `tools/.cache/android/nodejs-mobile/`（`nodejs-mobile-android-24.24.0-0.zip` 解压）
 - `tools/.cache/android/ffmpeg/`（`ffmpeg`、`ffprobe`、`LGPL-2.1.txt`）
 

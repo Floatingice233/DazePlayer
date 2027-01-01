@@ -5,9 +5,9 @@
  * 依赖（首次准备一次即可）：
  *   tools/.cache/android/nodejs-mobile/bin/<abi>/libnode.so
  *   tools/.cache/android/ffmpeg/ffmpeg 与 ffprobe（仅 arm64-v8a）
- *   tools/.cache/android/jdk21/...（或设置 JAVA_HOME）
- *   D:\AndroidSdk（或设置 ANDROID_HOME）
- *   tools/.cache/android/gradle/gradle-8.11.1/bin/gradle.bat（或设置 GRADLE_BIN）
+ *   D:\Tools\Android\jdk21（或 tools/.cache/android/jdk21/...，或设置 JAVA_HOME）
+ *   D:\Tools\Android\sdk（或设置 ANDROID_HOME）
+ *   D:\Tools\Android\gradle\gradle-8.11.1\bin\gradle.bat（或 tools/.cache/android/gradle/...，或设置 GRADLE_BIN）
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -85,18 +85,30 @@ copyIfExists(
 const env = { ...process.env };
 // JDK / Gradle / Gradle 缓存放到 ASCII 路径：Windows 下 Java 从中文路径运行时
 // 会出现临时目录 AccessDenied 等异常。
-const jdkCandidates = ['D:\\AndroidJdk21', path.join(CACHE, 'jdk21', 'jdk-21.0.13.1+2')];
+// 默认都放在 D:\Tools\Android 下；也可以用 ANDROID_TOOLS_DIR 指向别处。
+const ANDROID_TOOLS = env.ANDROID_TOOLS_DIR || 'D:\\Tools\\Android';
+const jdkCandidates = [
+  path.join(ANDROID_TOOLS, 'jdk21'),
+  'D:\\AndroidJdk21',
+  path.join(CACHE, 'jdk21', 'jdk-21.0.13.1+2'),
+];
 const jdk = jdkCandidates.find((candidate) => fs.existsSync(candidate));
 if (!env.JAVA_HOME && jdk) env.JAVA_HOME = jdk;
-if (!env.ANDROID_HOME) env.ANDROID_HOME = 'D:\\AndroidSdk';
+if (!env.ANDROID_HOME) {
+  const toolsSdk = path.join(ANDROID_TOOLS, 'sdk');
+  env.ANDROID_HOME = fs.existsSync(toolsSdk) ? toolsSdk : 'D:\\AndroidSdk';
+}
 if (!env.ANDROID_SDK_ROOT) env.ANDROID_SDK_ROOT = env.ANDROID_HOME;
 if (!env.ANDROID_USER_HOME) env.ANDROID_USER_HOME = path.join(env.ANDROID_HOME, '.android');
 if (!env.GRADLE_USER_HOME) {
-  env.GRADLE_USER_HOME = fs.existsSync('D:\\AndroidGradleHome')
-    ? 'D:\\AndroidGradleHome'
-    : path.join(CACHE, 'gradle-home');
+  const toolsGradleHome = path.join(ANDROID_TOOLS, 'gradle-home');
+  env.GRADLE_USER_HOME = fs.existsSync(toolsGradleHome)
+    ? toolsGradleHome
+    : fs.existsSync('D:\\AndroidGradleHome')
+      ? 'D:\\AndroidGradleHome'
+      : path.join(CACHE, 'gradle-home');
 }
-const buildTemp = 'D:\\AndroidTemp';
+const buildTemp = path.join(ANDROID_TOOLS, 'temp');
 fs.mkdirSync(buildTemp, { recursive: true });
 env.TEMP = buildTemp;
 env.TMP = buildTemp;
@@ -105,6 +117,7 @@ let gradle = env.GRADLE_BIN || '';
 if (!gradle) {
   const gradleName = process.platform === 'win32' ? 'gradle.bat' : 'gradle';
   const candidates = [
+    path.join(ANDROID_TOOLS, 'gradle', 'gradle-8.11.1', 'bin', gradleName),
     path.join('D:\\AndroidGradle', 'gradle-8.11.1', 'bin', gradleName),
     path.join(CACHE, 'gradle', 'gradle-8.11.1', 'bin', gradleName),
   ];
