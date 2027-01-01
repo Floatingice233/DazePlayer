@@ -5,6 +5,7 @@
 ## 当前产物
 
 - `release/android/TingMuni-Android1.0.0a.apk`（约 65 MB，debug 签名，版本名 Android1.0.0a）
+- GitHub Releases：https://github.com/Floatingice233/TingMuni/releases/tag/android-1.0.0a （标签 `android-1.0.0a`，标记为 Pre-release，不影响桌面版自动更新）
 - 包名：`com.tingmuni.app`
 - 最低系统：Android 7.0（API 24）
 - ABI：`arm64-v8a`、`x86_64`

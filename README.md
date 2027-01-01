@@ -15,7 +15,7 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitH
 
 现有 Web 界面和 Node 后端已经打包进 Android 应用：WebView 显示界面，`nodejs-mobile` 在 App 内运行本地服务。手机布局包含抽屉导航、底部迷你播放条、全屏播放页、设置/新增/编辑弹层，支持单击播放、长按操作、左右滑动移除、返回键、本地文件选择、自建壁纸主题、系统媒体控制卡片，以及导出到系统「下载/TingMuni」。
 
-当前构建产物在工作区 `release/android/TingMuni-Android1.0.0a.apk`（约 65 MB，debug 签名，版本名 Android1.0.0a）。这是开发用调试包，不是上架包；已在 arm64 真机上验证（模拟器无法启动），详细支持范围、限制和构建方法见 [docs/android.md](docs/android.md)。
+当前版本 **Android1.0.0a**，可从 [GitHub Releases](https://github.com/Floatingice233/TingMuni/releases/tag/android-1.0.0a) 下载 `TingMuni-Android1.0.0a.apk`（约 65 MB，debug 签名），工作区副本在 `release/android/TingMuni-Android1.0.0a.apk`。这是开发用调试包，不是上架包；已在 arm64 真机上验证（模拟器无法启动），详细支持范围、限制和构建方法见 [docs/android.md](docs/android.md)。
 
 > 截图使用演示曲目和示例下载路径，不包含个人数据。
 
