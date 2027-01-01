@@ -204,32 +204,6 @@ html.android .tr {
   touch-action: pan-y;
 }
 
-html.android #queue-list .q-row {
-  touch-action: pan-y;
-}
-
-/* 左右滑动露出的移除按钮 */
-html.android .swipe-action {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-html.android .swipe-action:active {
-  background: #b91c1c;
-}
-
 html.android .tr:active {
   background: var(--hover);
 }
