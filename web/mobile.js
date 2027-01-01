@@ -1,0 +1,334 @@
+/* TingMuni Android WebView 适配层：桌面端不会加载这里的逻辑 */
+(function () {
+  const isAndroid =
+    document.documentElement.classList.contains('android') ||
+    new URLSearchParams(location.search).has('android');
+  if (!isAndroid) return;
+  document.documentElement.classList.add('android');
+
+  const bridge = window.TingMuniAndroid || null;
+  const noop = () => {};
+  const noopPromise = () => Promise.resolve();
+
+  function pickFile() {
+    return new Promise((resolve) => {
+      if (!bridge || typeof bridge.pickAudio !== 'function') {
+        resolve({ ok: false, error: '系统文件选择器不可用' });
+        return;
+      }
+      let settled = false;
+      window.__androidPickResolve = (result) => {
+        if (settled) return;
+        settled = true;
+        window.__androidPickResolve = null;
+        resolve(result || { ok: false, error: '没有返回文件' });
+      };
+      try {
+        bridge.pickAudio();
+      } catch (e) {
+        settled = true;
+        window.__androidPickResolve = null;
+        resolve({ ok: false, error: e.message || '无法打开文件选择器' });
+      }
+    });
+  }
+
+  const MIME = {
+    m4a: 'audio/mp4',
+    mp3: 'audio/mpeg',
+    flac: 'audio/flac',
+    wav: 'audio/wav',
+    lrc: 'text/plain',
+  };
+
+  window.daze = {
+    desktop: true,
+    window: {
+      minimize: noop,
+      toggleMax: noop,
+      close: noop,
+      onState: noop,
+      isMaximized: () => Promise.resolve({ maximized: false }),
+    },
+    theme: { set: noop },
+    dialog: {
+      pickFile,
+      pathForFile: () => '',
+    },
+    taskbar: {
+      set: noop,
+      setWidth: noop,
+      setFontScale: noop,
+      setIconScale: noop,
+      update: noop,
+      command: noop,
+      onLyric: noop,
+    },
+    player: {
+      notify: noop,
+      onExternalState: noop,
+      getExternalState: () => Promise.resolve({ playing: false }),
+      onCommand: noop,
+    },
+    config: { open: noop },
+    yield: { setEnabled: noop },
+    file: {
+      saveToDownloads(path, format, name) {
+        if (!bridge || typeof bridge.saveToDownloads !== 'function') return;
+        try {
+          bridge.saveToDownloads(String(path || ''), MIME[format] || 'application/octet-stream', String(name || ''));
+        } catch (e) {
+          // 原生层会自己提示错误
+        }
+      },
+    },
+  };
+
+  window.__androidSaved = noop;
+
+  function setupMobileUi() {
+    const root = document.documentElement;
+    const body = document.body;
+
+    function openDrawer() {
+      root.classList.add('sidebar-open');
+    }
+    function closeDrawer() {
+      root.classList.remove('sidebar-open');
+    }
+
+    const mask = document.createElement('div');
+    mask.id = 'android-drawer-mask';
+    mask.addEventListener('click', closeDrawer);
+    body.appendChild(mask);
+
+    const tbLeft = document.querySelector('.tb-left');
+    if (tbLeft && !document.getElementById('android-menu-btn')) {
+      const menu = document.createElement('button');
+      menu.id = 'android-menu-btn';
+      menu.className = 'tb-btn';
+      menu.title = '菜单';
+      menu.setAttribute('aria-label', '菜单');
+      menu.innerHTML =
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+      menu.addEventListener('click', () => {
+        if (root.classList.contains('sidebar-open')) closeDrawer();
+        else openDrawer();
+      });
+      tbLeft.insertBefore(menu, tbLeft.firstChild);
+    }
+
+    const tbRight = document.querySelector('.tb-right');
+    if (tbRight && !document.getElementById('android-add-btn')) {
+      const add = document.createElement('button');
+      add.id = 'android-add-btn';
+      add.className = 'tb-btn';
+      add.title = '新增歌曲';
+      add.setAttribute('aria-label', '新增歌曲');
+      add.innerHTML = window.iconHtml ? window.iconHtml('plus') : '+';
+      add.addEventListener('click', () => {
+        const btn = document.querySelector('#btn-new');
+        if (btn) btn.click();
+      });
+      const settings = document.querySelector('#tb-settings');
+      if (settings) tbRight.insertBefore(add, settings);
+      else tbRight.appendChild(add);
+    }
+
+    function hide(selector) {
+      document.querySelectorAll(selector).forEach((el) => el.classList.add('android-hide'));
+    }
+    function hideField(selector) {
+      document.querySelectorAll(selector).forEach((el) => {
+        const field = el.closest('.field');
+        if (field) field.classList.add('android-hide');
+        else el.classList.add('android-hide');
+      });
+    }
+    function hideRow(selector) {
+      document.querySelectorAll(selector).forEach((el) => {
+        const row = el.closest('.panel-row');
+        if (row) row.classList.add('android-hide');
+        else el.classList.add('android-hide');
+      });
+    }
+
+    // 桌面端专属设置：托盘、任务栏歌词、下载目录、背景主题、本地 ASR、更新
+    hideField(
+      '#set-closetray, #set-yield, #set-dir, #set-taskbar, #set-taskbar-width, #set-taskbar-font-scale, #set-taskbar-icon-scale, .tb-preview-wrap, .tb-icon-preview, #set-bg, #btn-pick-bg, #btn-rename-bg, #btn-delete-bg, #set-asrmodel, #btn-check-update',
+    );
+    hide('#btn-open-config, #btn-lyr-asr');
+    hideRow('#exp-dir, #btn-reveal-dir');
+    hide('.set-tab[data-tab="lyrics"], .settings-panel[data-panel="lyrics"]');
+
+    document.querySelectorAll('.field-hint').forEach((el) => {
+      if (el.textContent.includes('同时改变窗口与托盘图标配色')) {
+        el.textContent = '同时改变应用主题色。';
+      }
+    });
+    const dropTitle = document.querySelector('#add-modal .drop-title');
+    if (dropTitle) dropTitle.textContent = '选择手机里的音频或视频';
+
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (
+          e.target.closest(
+            '.sidebar .nav-item, .sidebar #btn-new, .sidebar #btn-stats, .sidebar #btn-new-playlist, .sidebar .pl-item',
+          )
+        ) {
+          closeDrawer();
+        }
+      },
+      true,
+    );
+
+    // 单击曲目直接播放；长按弹出操作菜单
+    let suppressClickUntil = 0;
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (Date.now() < suppressClickUntil) return;
+        const row = e.target.closest('#track-table .tr');
+        if (!row) return;
+        if (e.target.closest('.tr-acts, .tr-check')) return;
+        if (typeof state !== 'undefined' && state.batch) return;
+        if (typeof playTrack !== 'function') return;
+        const track = state.tracks.find((t) => t.id === row.dataset.id);
+        if (!track) return;
+        e.preventDefault();
+        e.stopPropagation();
+        playTrack(track);
+      },
+      true,
+    );
+
+    let pressTimer = 0;
+    document.addEventListener(
+      'touchstart',
+      (e) => {
+        const row = e.target.closest('#track-table .tr');
+        if (!row) return;
+        if (typeof state !== 'undefined' && state.batch) return;
+        const touch = e.touches[0];
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+          suppressClickUntil = Date.now() + 800;
+          try {
+            if (navigator.vibrate) navigator.vibrate(12);
+          } catch (err) {}
+          row.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              clientX: touch.clientX,
+              clientY: touch.clientY,
+            }),
+          );
+        }, 480);
+      },
+      { passive: true },
+    );
+    const cancelPress = () => clearTimeout(pressTimer);
+    document.addEventListener('touchend', cancelPress, { passive: true });
+    document.addEventListener('touchmove', cancelPress, { passive: true });
+    document.addEventListener('touchcancel', cancelPress, { passive: true });
+
+    // 把长按菜单限制在屏幕内，避免右侧操作被裁掉
+    const originalShowMenu = window.showMenu;
+    if (typeof originalShowMenu === 'function') {
+      window.showMenu = function (x, y, items, opts) {
+        const w = window.innerWidth || 360;
+        const h = window.innerHeight || 640;
+        const safeX = Math.max(8, Math.min(x, w - 170));
+        const safeY = Math.max(8, Math.min(y, h - 260));
+        return originalShowMenu(safeX, safeY, items, opts);
+      };
+    }
+
+    window.__androidBack = function () {
+      if (root.classList.contains('sidebar-open')) {
+        closeDrawer();
+        return true;
+      }
+      const queue = document.querySelector('#queue-panel:not(.hidden)');
+      if (queue) {
+        document.querySelector('#queue-close')?.click();
+        return true;
+      }
+      const settings = document.querySelector('#settings-modal:not(.hidden)');
+      if (settings) {
+        document.querySelector('#btn-close-settings')?.click();
+        return true;
+      }
+      const add = document.querySelector('#add-modal:not(.hidden)');
+      if (add) {
+        document.querySelector('#btn-close-add')?.click();
+        return true;
+      }
+      const editor = document.querySelector('#editor-modal:not(.hidden)');
+      if (editor) {
+        document.querySelector('#editor-close')?.click();
+        return true;
+      }
+      const crop = document.querySelector('#bg-crop-modal:not(.hidden)');
+      if (crop) {
+        crop.classList.add('hidden');
+        return true;
+      }
+      const dialog = document.querySelector('#dialog-host:not(.hidden)');
+      if (dialog) {
+        const cancel =
+          dialog.querySelector('.dialog-foot button:not(.primary)') ||
+          dialog.querySelector('[data-act="cancel"]');
+        if (cancel) cancel.click();
+        else dialog.classList.add('hidden');
+        return true;
+      }
+      if (body.classList.contains('now-mode')) {
+        document.querySelector('#now-back')?.click();
+        return true;
+      }
+      return false;
+    };
+
+    const setScreen = (on) => {
+      try {
+        bridge?.setKeepScreenOn?.(Boolean(on));
+      } catch (e) {}
+    };
+    document.addEventListener(
+      'play',
+      () => {
+        setScreen(true);
+      },
+      true,
+    );
+    document.addEventListener(
+      'pause',
+      () => {
+        setScreen(false);
+      },
+      true,
+    );
+    document.addEventListener('ended', () => setScreen(false), true);
+
+    // 空状态里的桌面文案改成手机说法
+    const table = document.querySelector('#track-table');
+    if (table) {
+      new MutationObserver(() => {
+        table.querySelectorAll('.lyr-empty').forEach((el) => {
+          el.innerHTML = el.innerHTML
+            .replace('右键曲目，选「加入歌单…」', '长按曲目，选「加入歌单…」')
+            .replace('点左下角「新增歌曲」开始', '点左上角菜单里的「新增歌曲」开始');
+        });
+      }).observe(table, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupMobileUi, { once: true });
+  } else {
+    setupMobileUi();
+  }
+})();

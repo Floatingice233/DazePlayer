@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0b0d13" />
 <title>TingMuni · 音乐切片</title>
+<script>
+  // 安卓 WebView 通过 ?android=1 打开；在样式加载前定好外壳，避免桌面布局闪一下
+  (function () {
+    try {
+      if (new URLSearchParams(location.search).has('android')) {
+        document.documentElement.classList.add('android');
+      }
+    } catch (e) {}
+  })();
+</script>
 <link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="/mobile.css" />
 <link rel="icon" type="image/png" href="/logo.png" />
 <script>
   // 首帧前定好主题，避免闪白
@@ -549,6 +561,7 @@
 <input type="file" id="file-input" accept="audio/*,video/*" class="hidden" />
 <input type="file" id="lrc-input" accept=".lrc,.srt,.txt" class="hidden" />
 <script src="/icons.js"></script>
+<script src="/mobile.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

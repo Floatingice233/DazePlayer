@@ -2,7 +2,7 @@
 
 把一段视频（或音频）里的任意片段，剪出一首歌 —— **在线直接听，或剪切下载到本地**，还能配歌词、换封面。
 
-Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitHub Releases](https://github.com/Floatingice233/TingMuni/releases) 下载 `TingMuni-Setup-<版本>.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。
+Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitHub Releases](https://github.com/Floatingice233/TingMuni/releases) 下载 `TingMuni-Setup-<版本>.exe`；绿色版解压后双击 `TingMuni.exe` 即可运行。另有一个安卓原型版，见下方「安卓版」。
 
 ## 安装与更新
 
@@ -10,6 +10,12 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitH
 - **检查更新**：设置 → 关于 → 检查更新，会读取 GitHub Releases 的最新版本，下载并校验安装包后启动安装；升级不会删除用户数据。
 - **绿色版**：解压后直接运行 `TingMuni.exe`；升级时替换程序文件即可，`data\`、`media\`、`backdrops\`、`config.json` 等用户数据保留。
 - **从绿色版迁到安装版**：把绿色版里的 `data\`、`media\`、`downloads\`、`backdrops\`、`backdrops.json`、`backdrop.*`、`config.json` 复制到安装目录；如果用了本地歌词识别，再把 `asr-venv\`、`asr-wheels\`、`asr-cache\` 一起复制过去。
+
+## 安卓版（原型）
+
+现有 Web 界面和 Node 后端已经打包进 Android 应用：WebView 显示界面，`nodejs-mobile` 在 App 内运行本地服务。手机布局包含抽屉导航、底部迷你播放条、全屏播放页、设置/新增/编辑弹层，支持单击播放、长按操作、返回键、本地文件选择，以及导出到系统「下载/TingMuni」。
+
+当前构建产物在工作区 `release/android/TingMuni-Android-1.0.0-debug.apk`（约 65 MB，debug 签名）。这是开发用调试包，不是上架包；真机/模拟器运行尚未验证，详细支持范围、限制和构建方法见 [docs/android.md](docs/android.md)。
 
 > 截图使用演示曲目和示例下载路径，不包含个人数据。
 
@@ -214,7 +220,8 @@ docs/                  各站接口的实测记录
 - **QQ 音乐搜索**的正式接口常被反爬，会自动退化到联想接口，只出 4 条结果（取流不受影响）。
 - **本地识别**首次使用要装依赖、下模型（base 约 141MB）；网络差可以先用 `node tools/fetch-wheels.mjs` 预下，再用 `--find-links` 装。唱歌类音频的识别效果一般，更适合访谈/讲座/直播。
 - **直链会过期**，播不了时在曲目上点「编辑」重新解析一次即可。
-- 只在 Windows 上验证过；macOS / Linux 需要自己改打包脚本。
+- 桌面版只在 Windows 上验证过；macOS / Linux 需要自己改打包脚本。
+- 安卓原型版尚未在真机或模拟器上完成运行验证；当前构建机上的 Android 模拟器无法启动。
 
 ## 免责声明
 

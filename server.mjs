@@ -276,8 +276,19 @@ async function resolveLocalPath(filePath, body = {}) {
   if (!fs.existsSync(abs)) throw new Error(`找不到文件：${abs}`);
   const stat = fs.statSync(abs);
   if (!stat.size) throw new Error('这个文件是空的');
-  const info = await probe(abs);
-  if (!info.audio) throw new Error('这个文件里没有音轨');
+  let info = null;
+  let probeError = '';
+  try {
+    info = await probe(abs);
+  } catch (e) {
+    probeError = e.message || String(e);
+  }
+  if (info && !info.audio) throw new Error('这个文件里没有音轨');
+  const fallbackDuration = Number(body.duration) || 0;
+  if (!info && !(fallbackDuration > 0)) {
+    throw new Error(probeError || '无法解析这个媒体文件');
+  }
+  const duration = info?.duration || fallbackDuration;
   const base = path.basename(abs).replace(/\.[^.]+$/, '');
   const { title, artist } = splitTitle(base);
   const source = { type: 'local', path: abs, size: stat.size, mtime: Math.round(stat.mtimeMs) };
@@ -285,10 +296,10 @@ async function resolveLocalPath(filePath, body = {}) {
     title: body.title || title,
     artist: body.artist || artist,
     cover: '',
-    duration: round(info.duration, 3),
+    duration: round(duration, 3),
     fileName: path.basename(abs),
     fileSize: stat.size,
-    hasVideo: Boolean(info.video),
+    hasVideo: Boolean(info?.video),
   };
   // 注意：这里必须带上 srcToken，否则前端拿不到播放/波形凭据
   return { ok: true, provider: 'local', source, meta, probe: info, srcToken: encodeSrc(source) };

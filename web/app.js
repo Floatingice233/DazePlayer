@@ -1140,6 +1140,13 @@ function batchNewPlaylist() {
   openPlaylistDialog(null, '', tracks.map((t) => t.id));
 }
 
+/** 桌面端不需要；安卓端把导出结果复制到公共下载目录 */
+function handoffExport(out) {
+  if (!out?.file) return;
+  const name = String(out.file).split(/[\\/]/).pop();
+  window.daze?.file?.saveToDownloads?.(out.file, out.format || '', name);
+}
+
 async function batchExport(tracks) {
   if (!tracks.length) return;
   toast(`开始导出 ${tracks.length} 首…`);
@@ -1147,10 +1154,11 @@ async function batchExport(tracks) {
   let failed = 0;
   for (const t of tracks) {
     try {
-      await api('/api/export', {
+      const out = await api('/api/export', {
         method: 'POST',
         body: { trackId: t.id, format: state.config.exportFormat || 'm4a', mode: state.config.exportMode || 'fast' },
       });
+      handoffExport(out);
       ok += 1;
       toast(`正在导出 ${ok}/${tracks.length}…`);
     } catch {
@@ -1730,9 +1738,11 @@ function renderNowView() {
   const box = $('#now-lyrics');
   box.innerHTML = '';
   if (!t?.lyrics?.lines?.length) {
-    box.appendChild(
-      el('div', 'lyr-empty', '这首歌还没有歌词。<br>在曲目中点击「编辑」，即可获取在线歌词、运行本地识别，或粘贴 LRC / SRT。'),
-    );
+    const empty = el('div', 'lyr-empty');
+    empty.innerHTML = document.documentElement.classList.contains('android')
+      ? '这首歌还没有歌词。<br>在曲目中点击「编辑」，即可获取在线歌词或粘贴 LRC / SRT。'
+      : '这首歌还没有歌词。<br>在曲目中点击「编辑」，即可获取在线歌词、运行本地识别，或粘贴 LRC / SRT。';
+    box.appendChild(empty);
     return;
   }
   t.lyrics.lines.forEach((line, i) => {
@@ -2568,6 +2578,7 @@ async function doExport() {
     };
     if (ed.trackId) body.trackId = ed.trackId;
     const out = await api('/api/export', { method: 'POST', body });
+    handoffExport(out);
     status.textContent = `完成：${(out.size / 1024 / 1024).toFixed(2)} MB${out.lrc ? ' + 歌词' : ''}`;
     toast('导出完成，可点「打开」定位文件');
     if (out.file) {
@@ -2589,6 +2600,7 @@ function exportTrack(track) {
     (async () => {
       try {
         const out = await api('/api/export', { method: 'POST', body: { trackId: track.id } });
+        handoffExport(out);
         const name = String(out.file || '').split(/[\\/]/).pop();
         toast(`已导出：${name || out.file}`);
         await loadLibrary();
@@ -3992,10 +4004,14 @@ async function openDroppedFile(file) {
 }
 
 /** 直接按绝对路径打开本地文件（桌面版选文件走这里，不复制副本） */
-async function importLocalPath(filePath) {
+async function importLocalPath(filePath, extra = {}) {
   setEditorBusy('正在读取本地文件…');
   try {
-    const data = await api('/api/import', { method: 'POST', body: { path: filePath } });
+    const body = { path: filePath };
+    for (const key of ['duration', 'title', 'artist', 'fileName']) {
+      if (extra && extra[key] !== undefined) body[key] = extra[key];
+    }
+    const data = await api('/api/import', { method: 'POST', body });
     await openResolved(data);
   } catch (e) {
     hideEditorBusy();
@@ -4383,7 +4399,7 @@ function bindEvents() {
     if (picker) {
       try {
         const picked = await picker();
-        if (picked?.ok && picked.path) await importLocalPath(picked.path);
+        if (picked?.ok && picked.path) await importLocalPath(picked.path, picked);
         return;
       } catch (e) {
         toast(e.message, true);

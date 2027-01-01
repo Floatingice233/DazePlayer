@@ -9,6 +9,7 @@
     "dev": "node tools/dev-server.mjs",
     "build": "node tools/build-electron.mjs",
     "installer": "node tools/build-installer.mjs",
+    "android": "node tools/build-android.mjs",
     "release": "node tools/release.mjs",
     "test": "node tools/cdp-v2.mjs",
     "icon": "python tools/make-icon.py"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TingMuni</string>
+    <string name="notification_channel_name">后台运行</string>
+    <string name="notification_channel_desc">保持 TingMuni 本地服务运行</string>
+    <string name="notification_title">TingMuni</string>
+    <string name="notification_text">正在运行</string>
+    <string name="notification_stop">退出</string>
+</resources>

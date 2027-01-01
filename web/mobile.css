@@ -1,0 +1,768 @@
+/* =========================================================
+   TingMuni 安卓 WebView 适配
+   所有规则都限定在 html.android 下，桌面端不受影响
+   ========================================================= */
+
+html.android,
+html.android body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+html.android body {
+  -webkit-tap-highlight-color: transparent;
+  font-size: 14px;
+}
+
+html.android button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.android input,
+html.android select,
+html.android textarea {
+  font-size: 14px;
+}
+
+html.android ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+html.android .android-hide {
+  display: none !important;
+}
+
+/* ---------------- 外壳 ---------------- */
+
+html.android .app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+html.android .titlebar {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  order: 0;
+  flex: none;
+  height: 52px;
+  padding: 0 4px 0 4px;
+  background: var(--bg-2) !important;
+  border-bottom: 1px solid var(--line) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.android .tb-left {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+html.android .tb-logo {
+  height: 24px !important;
+}
+
+html.android .tb-name,
+html.android .tb-name .wm {
+  height: 24px !important;
+}
+
+html.android .tb-right {
+  transform: none;
+  gap: 0;
+  padding-right: 0;
+}
+
+html.android .tb-btn {
+  width: 40px;
+  height: 40px;
+}
+
+html.android #tb-min,
+html.android #tb-max,
+html.android #tb-close {
+  display: none !important;
+}
+
+html.android #tb-settings {
+  margin-right: 0;
+}
+
+html.android #android-menu-btn svg,
+html.android #android-add-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+html.android .main {
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px 16px;
+  gap: 12px;
+}
+
+html.android .sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 230;
+  width: min(82vw, 320px);
+  padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--bg-2) !important;
+  border-right: 1px solid var(--line);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: translateX(-105%);
+  transition: transform .22s ease;
+}
+
+html.android.sidebar-open .sidebar {
+  transform: translateX(0);
+}
+
+html.android #android-drawer-mask {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(0, 0, 0, .5);
+}
+
+html.android.sidebar-open #android-drawer-mask {
+  display: block;
+}
+
+/* ---------------- 曲库列表 ---------------- */
+
+html.android .list-view {
+  gap: 8px;
+}
+
+html.android .list-head {
+  gap: 8px;
+}
+
+html.android .list-head .spacer {
+  display: none;
+}
+
+html.android .list-head h2 {
+  font-size: 18px;
+}
+
+html.android .list-search {
+  flex: 1;
+  width: auto;
+  min-width: 110px;
+  height: 36px;
+}
+
+html.android .list-head select,
+html.android .list-head .daze-select {
+  height: 36px;
+}
+
+html.android .list-head .daze-select-btn {
+  height: 36px;
+  padding: 6px 9px;
+}
+
+html.android .track-table {
+  overflow-y: visible;
+}
+
+html.android .tr {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding: 8px 6px;
+  border-radius: 10px;
+}
+
+html.android .tr:active {
+  background: var(--hover);
+}
+
+html.android .tr-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+html.android .tr-main {
+  gap: 10px;
+}
+
+html.android .tr-title {
+  font-size: 15px;
+}
+
+html.android .tr-sub {
+  font-size: 12px;
+}
+
+html.android .tr-src {
+  display: none;
+}
+
+html.android .tr-dur {
+  padding-right: 2px;
+  font-size: 11px;
+}
+
+html.android .tr-acts {
+  display: none;
+}
+
+html.android .tr-idx {
+  font-size: 11px;
+}
+
+html.android .batch-bar {
+  gap: 6px;
+  padding: 8px;
+}
+
+html.android .batch-bar button {
+  min-height: 34px;
+}
+
+html.android .playlist-hero {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 0 6px;
+}
+
+html.android .pl-hero-cover {
+  width: 108px;
+  height: 108px;
+}
+
+html.android .pl-hero-name {
+  font-size: 18px;
+}
+
+html.android .pl-hero-actions {
+  gap: 6px;
+}
+
+html.android .pl-hero-actions button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+html.android .lyr-empty {
+  padding: 32px 12px;
+  font-size: 13px;
+}
+
+/* ---------------- 底部播放条 ---------------- */
+
+html.android .playbar {
+  order: 2;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "bar bar bar"
+    "left center right";
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+  background: var(--bg-2) !important;
+  border-top: 1px solid var(--line);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 20;
+}
+
+html.android .playbar > .bar {
+  grid-area: bar;
+  width: 100%;
+  height: 3px;
+  margin: 0 2px;
+}
+
+html.android .playbar > .bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  bottom: -9px;
+}
+
+html.android .playbar > .bar:hover {
+  height: 3px;
+}
+
+html.android .bar-dot {
+  display: none;
+}
+
+html.android .pb-left {
+  grid-area: left;
+  gap: 9px;
+  min-width: 0;
+}
+
+html.android .pb-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
+html.android .pb-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+html.android .pb-title {
+  font-size: 15px;
+}
+
+html.android .pb-sub {
+  font-size: 12px;
+}
+
+html.android .pb-actions {
+  display: none;
+}
+
+html.android .pb-center {
+  grid-area: center;
+}
+
+html.android .pb-buttons {
+  gap: 2px;
+}
+
+html.android .pb-buttons .round {
+  width: 42px;
+  height: 42px;
+  font-size: 23px;
+}
+
+html.android .pb-buttons .round.small {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+html.android .pb-right {
+  grid-area: right;
+  gap: 0;
+  padding-right: 0;
+  min-width: 0;
+}
+
+html.android .pb-right .plain-select,
+html.android .pb-right .daze-select,
+html.android #vol-ico,
+html.android #vol {
+  display: none !important;
+}
+
+html.android .pb-right .icon-btn {
+  font-size: 18px;
+  padding: 8px;
+}
+
+/* ---------------- 正在播放 / 歌词 ---------------- */
+
+html.android body.now-mode .sidebar {
+  display: none;
+}
+
+html.android body.now-mode .main {
+  padding: 8px 14px 12px;
+}
+
+html.android .now-top {
+  padding: 0 0 4px;
+}
+
+html.android .now-head {
+  padding: 2px 0 4px;
+}
+
+html.android .now-head .now-title {
+  font-size: 18px;
+}
+
+html.android .now-body {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 0;
+}
+
+html.android .now-body .now-cover {
+  align-self: center;
+  width: min(58vw, 240px);
+  font-size: 40px;
+}
+
+html.android .now-body .now-lyrics {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  padding: 6px 2px 16px;
+}
+
+html.android .now-body .now-lyrics .lyr-line {
+  font-size: 15px;
+  padding: 8px 10px;
+}
+
+html.android .now-body .now-lyrics .lyr-line.active {
+  font-size: 18px;
+}
+
+html.android .now-body .now-lyrics .lyr-empty {
+  padding-top: 20px;
+}
+
+/* ---------------- 队列 ---------------- */
+
+html.android .queue-panel {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  height: min(72dvh, 620px);
+  border-left: none;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 18px 18px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 250;
+  animation: queueUp .18s ease;
+}
+
+@keyframes queueUp {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---------------- 对话框 / 设置 / 编辑器 ---------------- */
+
+html.android .dialog-host {
+  padding: 12px;
+}
+
+html.android .dialog {
+  width: 100%;
+  max-width: none;
+  max-height: 88dvh;
+}
+
+html.android .dialog-wide {
+  width: 100%;
+}
+
+html.android #settings-modal,
+html.android #editor-modal,
+html.android #add-modal {
+  padding: 0;
+  align-items: stretch;
+}
+
+html.android .settings-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  flex-direction: column;
+  border: none;
+  border-radius: 0;
+}
+
+html.android .settings-side {
+  width: auto;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: calc(8px + env(safe-area-inset-top)) 8px 8px;
+  overflow-x: auto;
+  border-right: none;
+  border-bottom: 1px solid var(--line);
+}
+
+html.android .settings-side-title {
+  display: none;
+}
+
+html.android .settings-nav {
+  flex-direction: row;
+  gap: 2px;
+}
+
+html.android .set-tab {
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+html.android .settings-side-foot {
+  display: none;
+}
+
+html.android .settings-main {
+  flex: 1;
+  min-height: 0;
+}
+
+html.android .settings-top {
+  padding: 6px 8px 0;
+}
+
+html.android .settings-top .tb-btn {
+  width: 38px;
+  height: 38px;
+}
+
+html.android .settings-panels {
+  padding: 8px 14px 16px;
+}
+
+html.android .settings-panel {
+  gap: 14px;
+}
+
+html.android .settings-foot {
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+
+html.android .field-row {
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.android .field-inline {
+  flex-wrap: wrap;
+}
+
+html.android .swatches {
+  gap: 6px;
+}
+
+html.android .swatch {
+  padding: 8px 10px;
+}
+
+/* 新增歌曲 */
+
+html.android #add-modal .editor-window {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  flex-direction: column;
+  border: none;
+  border-radius: 0;
+}
+
+html.android #add-modal .add-side {
+  width: auto;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: calc(10px + env(safe-area-inset-top)) 10px 8px;
+  overflow-x: auto;
+  border-right: none;
+  border-bottom: 1px solid var(--line);
+}
+
+html.android #add-modal .add-side-title {
+  display: none;
+}
+
+html.android #add-modal .add-nav {
+  flex-direction: row;
+  gap: 4px;
+  align-self: auto;
+}
+
+html.android #add-modal .add-nav .source-tab {
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+html.android #add-modal .source-bar {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+}
+
+html.android #add-modal .source-input {
+  flex-direction: column;
+  gap: 10px;
+}
+
+html.android #add-modal .source-input input,
+html.android #add-modal .source-input .primary,
+html.android #add-modal .search-inline input,
+html.android #add-modal .search-inline .primary {
+  width: 100%;
+  height: 44px;
+}
+
+html.android #add-modal .search-fields {
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.android #add-modal .search-source {
+  width: 100%;
+}
+
+html.android #add-modal .search-inline {
+  width: 100%;
+}
+
+html.android #add-modal .drop-zone {
+  min-height: 180px;
+  padding: 28px 14px;
+}
+
+html.android #add-modal .drop-title {
+  font-size: 18px;
+}
+
+html.android #add-modal .drop-hint {
+  font-size: 14px;
+}
+
+/* 编辑片段 */
+
+html.android .editor-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  padding: calc(8px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 0;
+  overflow-y: auto;
+}
+
+html.android .editor-dialog-top {
+  padding-bottom: 0;
+}
+
+html.android .editor-dialog-top .tb-btn {
+  width: 38px;
+  height: 38px;
+}
+
+html.android .meta-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html.android .cover {
+  width: 64px;
+  height: 64px;
+}
+
+html.android .meta-fields {
+  flex: 1;
+  min-width: 150px;
+}
+
+html.android .meta-right {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+html.android .wave-wrap {
+  height: 124px;
+}
+
+html.android .wave-tip {
+  font-size: 11px;
+}
+
+html.android .controls {
+  gap: 6px;
+}
+
+html.android .controls button {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+html.android .controls .spacer {
+  display: none;
+}
+
+html.android .panel {
+  padding: 10px;
+}
+
+html.android .panel-row {
+  flex-wrap: wrap;
+}
+
+html.android .panel-row label {
+  width: 52px;
+}
+
+html.android .lyr-sources {
+  gap: 6px;
+}
+
+html.android .lyr-sources button {
+  min-height: 34px;
+}
+
+html.android .lyr-search-results {
+  max-height: 220px;
+}
+
+/* ---------------- 提示 / 菜单 ---------------- */
+
+html.android .toast {
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  max-width: 86vw;
+}
+
+html.android .ctx-menu {
+  max-height: 72vh;
+  overflow-y: auto;
+}
+
+html.android .ctx-item {
+  padding: 11px 14px;
+  font-size: 14px;
+}
