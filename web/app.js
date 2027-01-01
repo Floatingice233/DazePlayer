@@ -1466,11 +1466,15 @@ function androidMediaPayload() {
       cover = '';
     }
   }
+  const lines = t?.lyrics?.lines || [];
+  const lineIdx = state.lyricIndex;
+  const lyric = lineIdx >= 0 && lines[lineIdx]?.text ? String(lines[lineIdx].text).trim() : '';
   return {
     hasTrack,
     title: t?.title || '',
     artist: t?.artist || '',
     album: t?.album || '',
+    lyric,
     cover,
     playing: hasTrack && !libAudio.paused,
     position,
@@ -1942,11 +1946,17 @@ function highlightLyric(index, force = false) {
   });
   const active = nodes[Math.max(0, index)];
   if (active) {
-    const top = active.offsetTop - box.clientHeight / 2 + active.clientHeight / 2;
+    // 按歌词框的可视区域居中：用 getBoundingClientRect 算相对滚动内容的位置，
+    // 不能依赖 offsetTop（它的参照祖先不一定是歌词框，手机上会滚错位置）
+    const boxRect = box.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const lineTop = activeRect.top - boxRect.top + box.scrollTop;
+    const top = lineTop - box.clientHeight / 2 + activeRect.height / 2;
     box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
   const t = currentTrack();
   updateLyricProgress(Math.max(0, (libAudio.currentTime || 0) - (t?.start || 0)));
+  notifyMediaState();
   pushTaskbarLyric();
 }
 
@@ -3333,6 +3343,7 @@ function showView(name) {
   // 安卓端整页滚动：切换列表/正在播放时回到顶部，避免停在上一页的滚动位置
   if (document.documentElement.classList.contains('android') && name !== 'editor') {
     try {
+      document.body.scrollTop = 0;
       window.scrollTo(0, 0);
     } catch {}
   }
@@ -3489,7 +3500,7 @@ function openBgCropDialog(dataUrl, originalName) {
       <span class="dialog-ico">${window.iconHtml('image')}</span>
       <div>
         <div class="dialog-title">裁剪背景并保存为主题</div>
-        <div class="dialog-desc">拖动图片调整位置，滚轮或滑块缩放。框内就是最终显示范围。</div>
+        <div class="dialog-desc">拖动图片调整位置，用滑块缩放。框内就是最终显示范围。</div>
       </div>
     </div>
     <div class="dialog-body">

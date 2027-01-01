@@ -80,6 +80,9 @@
       command: noop,
       onLyric: noop,
     },
+    backdrop: {
+      pick: pickBackdropImage,
+    },
     player: {
       notify: noop,
       onExternalState: noop,
@@ -101,6 +104,35 @@
   };
 
   window.__androidSaved = noop;
+
+  // 自建壁纸主题：原生选图后返回 data URL，交给 app.js 的裁剪对话框
+  let imagePickResolve = null;
+  window.__androidImagePickResolve = (json) => {
+    try {
+      const res = typeof json === 'string' ? JSON.parse(json) : json;
+      const resolve = imagePickResolve;
+      imagePickResolve = null;
+      resolve?.(res);
+    } catch (e) {
+      webLog(`image pick resolve failed ${e}`);
+    }
+  };
+
+  function pickBackdropImage() {
+    return new Promise((resolve) => {
+      if (!bridge || typeof bridge.pickImage !== 'function') {
+        resolve({ ok: false, error: '当前设备不支持选择图片' });
+        return;
+      }
+      imagePickResolve = resolve;
+      try {
+        bridge.pickImage();
+      } catch (e) {
+        imagePickResolve = null;
+        resolve({ ok: false, error: String(e?.message || e) });
+      }
+    });
+  }
 
   // 安卓系统媒体卡片（通知栏 / 锁屏 / 控制中心）发来的操作
   window.__androidMediaAction = (action) => {
@@ -221,9 +253,9 @@
       });
     }
 
-    // 桌面端专属设置：托盘、任务栏歌词、下载目录、背景主题、本地 ASR、更新
+    // 桌面端专属设置：托盘、任务栏歌词、下载目录、本地 ASR、更新
     hideField(
-      '#set-closetray, #set-yield, #set-dir, #set-taskbar, #set-taskbar-width, #set-taskbar-font-scale, #set-taskbar-icon-scale, .tb-preview-wrap, .tb-icon-preview, #set-bg, #btn-pick-bg, #btn-rename-bg, #btn-delete-bg, #set-asrmodel, #btn-check-update',
+      '#set-closetray, #set-yield, #set-dir, #set-taskbar, #set-taskbar-width, #set-taskbar-font-scale, #set-taskbar-icon-scale, .tb-preview-wrap, .tb-icon-preview, #set-asrmodel, #btn-check-update',
     );
     hide('#btn-open-config, #btn-lyr-asr');
     hideRow('#exp-dir, #btn-reveal-dir');

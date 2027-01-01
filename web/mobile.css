@@ -4,19 +4,17 @@
    ========================================================= */
 
 html.android {
-  height: auto;
-  min-height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
+  height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 
 html.android body {
-  height: auto;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-y: visible;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   font-size: 14px;
@@ -433,16 +431,43 @@ html.android body.now-mode .sidebar {
   display: none;
 }
 
+/* 歌词页：整页固定一屏，标题和封面不动，歌词区域自己滚动 */
+html.android body.now-mode {
+  overflow: hidden;
+}
+
+html.android body.now-mode .app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 html.android body.now-mode .main {
-  padding: 8px 14px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 14px calc(72px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+
+html.android body.now-mode .now-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 html.android .now-top {
   padding: 0 0 4px;
+  flex: none;
 }
 
 html.android .now-head {
   padding: 2px 0 4px;
+  flex: none;
 }
 
 html.android .now-head .now-title {
@@ -450,23 +475,34 @@ html.android .now-head .now-title {
 }
 
 html.android .now-body {
+  flex: 1 1 auto;
+  min-height: 0;
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
   padding: 0;
+  overflow: hidden;
 }
 
 html.android .now-body .now-cover {
   align-self: center;
-  width: min(58vw, 240px);
+  flex: none;
+  width: min(48vw, 190px);
   font-size: 40px;
+  border-radius: 12px;
 }
 
 html.android .now-body .now-lyrics {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
   width: 100%;
   max-width: none;
-  padding: 6px 2px 16px;
+  padding: 6px 2px 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  mask-image: none;
+  -webkit-mask-image: none;
 }
 
 html.android .now-body .now-lyrics .lyr-line {
