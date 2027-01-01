@@ -323,6 +323,29 @@ function toast(msg, isErr = false) {
   toastTimer = setTimeout(() => node.classList.add('hidden'), isErr ? 6000 : 2600);
 }
 
+/** 带一个操作按钮的提示（例如「已移除 + 撤回」），显示一会儿后自动消失 */
+function toastWithAction(msg, label, onAction, duration = 5000) {
+  const node = $('#toast');
+  if (!node) return;
+  node.innerHTML = '';
+  node.classList.remove('err');
+  const text = el('span', 'toast-msg', msg);
+  const btn = el('button', 'toast-action', label);
+  btn.type = 'button';
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    node.classList.add('hidden');
+    clearTimeout(toastTimer);
+    try {
+      onAction?.();
+    } catch (e) {}
+  });
+  node.append(text, btn);
+  node.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.add('hidden'), duration);
+}
+
 function el(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;

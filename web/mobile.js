@@ -192,6 +192,22 @@
   // 若把遮罩挂在 body 上，它会盖住整个 .app（包括侧栏），导致抽屉变暗且无法点击
   (document.querySelector('.app') || body).appendChild(mask);
 
+    // 播放队列打开时给主界面蒙一层遮罩：点遮罩只关闭队列，不触发下面的按钮
+    const queuePanel = document.querySelector('#queue-panel');
+    if (queuePanel) {
+      const qmask = document.createElement('div');
+      qmask.id = 'android-queue-mask';
+      qmask.addEventListener('click', () => {
+        try {
+          if (typeof toggleQueuePanel === 'function') toggleQueuePanel(false);
+        } catch (e) {}
+      });
+      (document.querySelector('.app') || body).appendChild(qmask);
+      const syncQueueMask = () => qmask.classList.toggle('show', !queuePanel.classList.contains('hidden'));
+      new MutationObserver(syncQueueMask).observe(queuePanel, { attributes: true, attributeFilter: ['class'] });
+      syncQueueMask();
+    }
+
     const tbLeft = document.querySelector('.tb-left');
     const staticMenu = document.getElementById('android-menu-btn');
     const toggleDrawer = () => {
@@ -264,7 +280,7 @@
     hideField(
       '#set-closetray, #set-yield, #set-dir, #set-taskbar, #set-taskbar-width, #set-taskbar-font-scale, #set-taskbar-icon-scale, .tb-preview-wrap, .tb-icon-preview, #set-asrmodel, #btn-check-update',
     );
-    hide('#btn-open-config, #btn-lyr-asr');
+    hide('#btn-new, #btn-open-config, #btn-lyr-asr');
     hideRow('#exp-dir, #btn-reveal-dir');
     hide('.set-tab[data-tab="lyrics"], .settings-panel[data-panel="lyrics"]');
 
@@ -416,9 +432,30 @@
         row.style.opacity = '0';
         const id = row.dataset.id;
         const plId = String(state.view || '').slice('playlist:'.length);
+        const pl = state.playlists.find((p) => p.id === plId);
+        const idx = pl ? pl.trackIds.indexOf(id) : -1;
+        const title = state.tracks.find((t) => t.id === id)?.title || '歌曲';
         setTimeout(() => {
           removeFromPlaylist(plId, id)
-            .then(() => toast('已移出歌单'))
+            .then(() => {
+              if (typeof toastWithAction !== 'function') {
+                toast('已移出歌单');
+                return;
+              }
+              toastWithAction(`已移除《${title}》`, '撤回', () => {
+                const cur = state.playlists.find((p) => p.id === plId);
+                if (!cur) return;
+                const ids = cur.trackIds.slice();
+                if (!ids.includes(id)) ids.splice(Math.max(0, Math.min(idx, ids.length)), 0, id);
+                api(`/api/playlists/${plId}`, { method: 'PATCH', body: { trackIds: ids } })
+                  .then(() => loadLibrary())
+                  .then(() => {
+                    if (typeof notifyLibraryChanged === 'function') notifyLibraryChanged();
+                    toast('已恢复');
+                  })
+                  .catch((e) => toast(e.message, true));
+              }, 5000);
+            })
             .catch((e) => {
               row.style.transition = '';
               row.style.transform = '';

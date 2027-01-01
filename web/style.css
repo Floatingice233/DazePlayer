@@ -564,6 +564,12 @@ textarea#lyr-text {
 }
 .toast.err { border-color: #7f2b2b; color: #ffb4b4; }
 html[data-theme="light"] .toast.err { background: #fdecec; border-color: #f3b7b7; color: #8c1d1d; }
+.toast:has(.toast-action) { display: flex; align-items: center; gap: 12px; }
+.toast-action {
+  flex: none; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--accent);
+  background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
+}
+.toast-action:active { opacity: .7; }
 @keyframes toastIn { to { opacity: 1; transform: translateX(-50%) translateY(0); } }
 
 /* ---------------- 自建对话框 ---------------- */

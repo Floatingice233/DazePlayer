@@ -157,6 +157,19 @@ html.android.sidebar-open #android-drawer-mask {
   display: block;
 }
 
+/* 播放队列打开时的遮罩：点一下只收起队列 */
+html.android #android-queue-mask {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 245;
+  background: rgba(0, 0, 0, .45);
+}
+
+html.android #android-queue-mask.show {
+  display: block;
+}
+
 /* ---------------- 曲库列表 ---------------- */
 
 html.android .list-view {
