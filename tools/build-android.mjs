@@ -151,7 +151,7 @@ child.on('close', (code) => {
   }
   const outDir = path.join(ROOT, 'release', 'android');
   fs.mkdirSync(outDir, { recursive: true });
-  const out = path.join(outDir, 'TingMuni-Android-1.0.0-debug.apk');
+  const out = path.join(outDir, 'TingMuni-Android1.0.0a.apk');
   fs.copyFileSync(apk, out);
   const stat = fs.statSync(out);
   log(`APK：${out}（${(stat.size / 1048576).toFixed(1)} MB）`);

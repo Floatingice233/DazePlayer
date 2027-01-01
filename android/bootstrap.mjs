@@ -40,6 +40,7 @@ try {
   fs.rmSync(errorFile, { force: true });
 
   process.env.XJ_USER_DIR = userDir;
+  process.env.XJ_APP_VERSION = 'Android1.0.0a';
   process.env.XJ_HOST = '127.0.0.1';
   process.env.XJ_PORT = '0';
   process.env.HOME = userDir;

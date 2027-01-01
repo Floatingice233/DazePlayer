@@ -194,6 +194,19 @@
 
     const tbLeft = document.querySelector('.tb-left');
     const staticMenu = document.getElementById('android-menu-btn');
+    const toggleDrawer = () => {
+      if (root.classList.contains('sidebar-open')) {
+        closeDrawer();
+        return;
+      }
+      // 在歌词页点菜单：先退出歌词页回到列表，再打开抽屉
+      if (document.body.classList.contains('now-mode')) {
+        try {
+          if (typeof showView === 'function') showView('list');
+        } catch (e) {}
+      }
+      openDrawer();
+    };
     if (tbLeft && !document.getElementById('android-menu-btn')) {
       const menu = document.createElement('button');
       menu.id = 'android-menu-btn';
@@ -202,16 +215,10 @@
       menu.setAttribute('aria-label', '菜单');
       menu.innerHTML =
         '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-      menu.addEventListener('click', () => {
-        if (root.classList.contains('sidebar-open')) closeDrawer();
-        else openDrawer();
-      });
+      menu.addEventListener('click', toggleDrawer);
       tbLeft.insertBefore(menu, tbLeft.firstChild);
     }
-    staticMenu?.addEventListener('click', () => {
-      if (root.classList.contains('sidebar-open')) closeDrawer();
-      else openDrawer();
-    });
+    staticMenu?.addEventListener('click', toggleDrawer);
 
     const tbRight = document.querySelector('.tb-right');
     const staticAdd = document.getElementById('android-add-btn');
@@ -333,6 +340,167 @@
     document.addEventListener('touchend', cancelPress, { passive: true });
     document.addEventListener('touchmove', cancelPress, { passive: true });
     document.addEventListener('touchcancel', cancelPress, { passive: true });
+
+    // 左右滑动歌曲行：露出移除按钮（歌单 → 移出歌单；我喜欢 → 取消喜欢；全部歌曲 → 删除；播放队列 → 移除）
+    const SWIPE_REVEAL = 84;
+    let swipeRow = null;
+    let swipeBtn = null;
+    let swipeDrag = null;
+
+    function closeSwipeRow() {
+      if (swipeRow) {
+        const el = swipeRow;
+        el.style.transition = 'transform .16s ease';
+        el.style.transform = '';
+        setTimeout(() => {
+          if (!swipeRow) el.style.transition = '';
+        }, 200);
+        swipeRow = null;
+      }
+      if (swipeBtn) {
+        swipeBtn.remove();
+        swipeBtn = null;
+      }
+    }
+
+    function swipeInfo(row) {
+      if (!row) return null;
+      if (row.matches('#queue-list .q-row')) {
+        const id = row.dataset.id;
+        return id ? { kind: 'queue', id, label: '移除' } : null;
+      }
+      if (row.matches('#track-table .tr')) {
+        const id = row.dataset.id;
+        const view = state.view || 'all';
+        if (!id) return null;
+        if (view.startsWith('playlist:')) return { kind: 'playlist', id, label: '移出歌单' };
+        if (view === 'fav') return { kind: 'fav', id, label: '取消喜欢' };
+        if (view === 'recent') return null;
+        return { kind: 'library', id, label: '删除' };
+      }
+      return null;
+    }
+
+    function runSwipe(info) {
+      try {
+        if (info.kind === 'queue') {
+          removeFromQueue(info.id);
+        } else if (info.kind === 'playlist') {
+          const plId = String(state.view || '').slice('playlist:'.length);
+          removeFromPlaylist(plId, info.id)
+            .then(() => toast('已移出歌单'))
+            .catch((e) => toast(e.message, true));
+        } else if (info.kind === 'fav') {
+          toggleFavorite(info.id);
+        } else if (info.kind === 'library') {
+          const t = state.tracks.find((x) => x.id === info.id);
+          if (t) removeTrack(t);
+        }
+      } catch (e) {
+        webLog(`swipe action failed ${e}`);
+      }
+    }
+
+    function showSwipeButton(info, rect, dir) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swipe-action';
+      btn.textContent = info.label;
+      btn.style.top = `${rect.top}px`;
+      btn.style.height = `${rect.height}px`;
+      btn.style.width = `${SWIPE_REVEAL}px`;
+      btn.style.left = `${dir < 0 ? rect.right - SWIPE_REVEAL : rect.left}px`;
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const infoNow = swipeInfo(swipeRow) || info;
+        closeSwipeRow();
+        runSwipe(infoNow);
+      });
+      document.body.appendChild(btn);
+      swipeBtn = btn;
+    }
+
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        if (target.closest('.swipe-action')) return;
+        const row = target.closest('#track-table .tr, #queue-list .q-row');
+        if (!row) {
+          closeSwipeRow();
+          return;
+        }
+        if (swipeRow && swipeRow !== row) closeSwipeRow();
+        if (target.closest('button, input, select, a, .tr-acts, .tr-check, .q-remove')) return;
+        const info = swipeInfo(row);
+        if (!info) return;
+        swipeDrag = {
+          row,
+          info,
+          id: ev.pointerId,
+          startX: ev.clientX,
+          startY: ev.clientY,
+          rect: row.getBoundingClientRect(),
+          active: false,
+          dir: 0,
+          off: 0,
+        };
+      },
+      { passive: true },
+    );
+
+    document.addEventListener(
+      'pointermove',
+      (ev) => {
+        const d = swipeDrag;
+        if (!d || d.id !== ev.pointerId) return;
+        const dx = ev.clientX - d.startX;
+        const dy = ev.clientY - d.startY;
+        if (!d.active) {
+          if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) {
+            if (Math.abs(dy) > 14) swipeDrag = null;
+            return;
+          }
+          d.active = true;
+          d.dir = dx < 0 ? -1 : 1;
+          if (swipeRow && swipeRow !== d.row) closeSwipeRow();
+          try {
+            d.row.setPointerCapture(ev.pointerId);
+          } catch (e) {}
+          d.row.style.transition = 'none';
+        }
+        let off = dx;
+        if (d.dir < 0) off = Math.max(-SWIPE_REVEAL - 20, Math.min(0, dx));
+        else off = Math.min(SWIPE_REVEAL + 20, Math.max(0, dx));
+        d.off = off;
+        d.row.style.transform = `translateX(${off}px)`;
+      },
+      { passive: true },
+    );
+
+    const endSwipeDrag = (ev) => {
+      const d = swipeDrag;
+      if (!d || (ev && d.id !== ev.pointerId)) return;
+      swipeDrag = null;
+      if (!d.active) return;
+      suppressClickUntil = Date.now() + 500;
+      if (Math.abs(d.off) >= 48) {
+        d.row.style.transition = 'transform .16s ease';
+        d.row.style.transform = `translateX(${d.dir * SWIPE_REVEAL}px)`;
+        swipeRow = d.row;
+        showSwipeButton(d.info, d.rect, d.dir);
+      } else {
+        d.row.style.transition = 'transform .16s ease';
+        d.row.style.transform = '';
+        setTimeout(() => {
+          d.row.style.transition = '';
+        }, 200);
+      }
+    };
+    document.addEventListener('pointerup', endSwipeDrag, { passive: true });
+    document.addEventListener('pointercancel', endSwipeDrag, { passive: true });
 
     // 把长按菜单限制在屏幕内，避免右侧操作被裁掉
     const originalShowMenu = window.showMenu;

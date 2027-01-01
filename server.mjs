@@ -27,6 +27,7 @@ import {
 import { json, fail, readJson, readBody, uid, safeFileName, clamp, round } from './lib/util.mjs';
 
 const APP_VERSION = (() => {
+  if (process.env.XJ_APP_VERSION) return process.env.XJ_APP_VERSION;
   try {
     return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
   } catch {

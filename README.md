@@ -13,9 +13,9 @@ Windows 桌面应用，提供安装包和免安装绿色版。安装版从 [GitH
 
 ## 安卓版（原型）
 
-现有 Web 界面和 Node 后端已经打包进 Android 应用：WebView 显示界面，`nodejs-mobile` 在 App 内运行本地服务。手机布局包含抽屉导航、底部迷你播放条、全屏播放页、设置/新增/编辑弹层，支持单击播放、长按操作、返回键、本地文件选择，以及导出到系统「下载/TingMuni」。
+现有 Web 界面和 Node 后端已经打包进 Android 应用：WebView 显示界面，`nodejs-mobile` 在 App 内运行本地服务。手机布局包含抽屉导航、底部迷你播放条、全屏播放页、设置/新增/编辑弹层，支持单击播放、长按操作、左右滑动移除、返回键、本地文件选择、自建壁纸主题、系统媒体控制卡片，以及导出到系统「下载/TingMuni」。
 
-当前构建产物在工作区 `release/android/TingMuni-Android-1.0.0-debug.apk`（约 65 MB，debug 签名）。这是开发用调试包，不是上架包；真机/模拟器运行尚未验证，详细支持范围、限制和构建方法见 [docs/android.md](docs/android.md)。
+当前构建产物在工作区 `release/android/TingMuni-Android1.0.0a.apk`（约 65 MB，debug 签名，版本名 Android1.0.0a）。这是开发用调试包，不是上架包；已在 arm64 真机上验证（模拟器无法启动），详细支持范围、限制和构建方法见 [docs/android.md](docs/android.md)。
 
 > 截图使用演示曲目和示例下载路径，不包含个人数据。
 
@@ -221,7 +221,7 @@ docs/                  各站接口的实测记录
 - **本地识别**首次使用要装依赖、下模型（base 约 141MB）；网络差可以先用 `node tools/fetch-wheels.mjs` 预下，再用 `--find-links` 装。唱歌类音频的识别效果一般，更适合访谈/讲座/直播。
 - **直链会过期**，播不了时在曲目上点「编辑」重新解析一次即可。
 - 桌面版只在 Windows 上验证过；macOS / Linux 需要自己改打包脚本。
-- 安卓原型版尚未在真机或模拟器上完成运行验证；当前构建机上的 Android 模拟器无法启动。
+- 安卓版已在 arm64 真机上验证；当前构建机上的 Android 模拟器无法启动，x86_64 模拟器未验证。
 
 ## 免责声明
 

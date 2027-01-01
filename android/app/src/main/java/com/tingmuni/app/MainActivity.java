@@ -871,7 +871,7 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface
         public String getVersion() {
-            return "1.0.0";
+            return "Android1.0.0a";
         }
 
         @JavascriptInterface

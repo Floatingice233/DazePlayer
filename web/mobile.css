@@ -201,6 +201,33 @@ html.android .tr {
   column-gap: 8px;
   padding: 8px 6px;
   border-radius: 10px;
+  touch-action: pan-y;
+}
+
+html.android #queue-list .q-row {
+  touch-action: pan-y;
+}
+
+/* 左右滑动露出的移除按钮 */
+html.android .swipe-action {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.android .swipe-action:active {
+  background: #b91c1c;
 }
 
 html.android .tr:active {
@@ -429,6 +456,11 @@ html.android .pb-right .icon-btn {
 
 html.android body.now-mode .sidebar {
   display: none;
+}
+
+/* 歌词页也可以打开侧栏（抽屉以浮层形式盖在歌词页上） */
+html.android.sidebar-open body.now-mode .sidebar {
+  display: flex;
 }
 
 /* 歌词页：整页固定一屏，标题和封面不动，歌词区域自己滚动 */

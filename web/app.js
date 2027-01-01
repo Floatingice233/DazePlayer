@@ -598,6 +598,8 @@ function renderSidebar() {
       state.checked.clear();
       renderSidebar();
       renderList();
+      // 从歌词页（正在播放）打开侧栏选歌单时，要回到列表页
+      showView('list');
     });
     box.appendChild(item);
   }
@@ -1314,6 +1316,7 @@ function renderQueue() {
   }
   shown.forEach((t) => {
     const row = el('div', 'q-row');
+    row.dataset.id = t.id;
     if (t.id === state.activeId) row.classList.add('active');
     const idx = el('div', 'q-idx');
     if (t.id === state.activeId) idx.innerHTML = window.iconHtml('play');
