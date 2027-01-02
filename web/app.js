@@ -1546,6 +1546,17 @@ function yieldToExternal(forceNotice = false) {
 
 let lastListenTick = 0;
 let listenTrackId = '';
+let playCompleted = false;
+
+/** 一首歌播到结尾时记一次播放；同一次播放只记一次（循环重播会重新计） */
+function recordPlayComplete() {
+  if (playCompleted) return;
+  playCompleted = true;
+  if (WINDOW_MODE !== 'library') return;
+  const t = currentTrack();
+  if (!t || !libAudio.src) return;
+  api('/api/stats/play', { method: 'POST', body: { trackId: t.id } }).catch(() => {});
+}
 
 /** 把最近几秒的实际播放时长记到统计里（暂停/切歌时用 force 再补一次） */
 function flushListenTick(force = false) {
@@ -1716,6 +1727,7 @@ function playTrack(track, opts = {}) {
   });
   // 记一笔播放历史（失败不影响播放）
   api(`/api/tracks/${track.id}/touch`, { method: 'POST' }).catch(() => {});
+  playCompleted = false;
   notifyPlayerState();
   pushTaskbarLyric();
 }
@@ -1723,6 +1735,7 @@ function playTrack(track, opts = {}) {
 function stopPlayback() {
   libAudio.pause();
   libAudio.removeAttribute('src');
+  playCompleted = false;
   state.activeId = null;
   state.lyricIndex = -1;
   setIcon('#pb-play', 'play');
@@ -1772,11 +1785,13 @@ function playPrev() {
 }
 
 function onClipEnd() {
+  recordPlayComplete();
   if (state.mode === 'loop-one' || state.ed.loop) {
     const t = currentTrack();
     if (t) {
       libAudio.currentTime = t.start;
       libAudio.play().catch(() => {});
+      playCompleted = false;
     }
     return;
   }
@@ -4192,6 +4207,7 @@ function bindLibAudio() {
       yieldToExternal(true);
       return;
     }
+    playCompleted = false;
     setIcon('#pb-play', 'pause');
     listenTrackId = state.activeId;
     lastListenTick = performance.now();
@@ -4209,6 +4225,7 @@ function bindLibAudio() {
     saveSessionSoon();
   });
   libAudio.addEventListener('ended', () => {
+    recordPlayComplete();
     stopLyricLoop();
     setIcon('#pb-play', 'play');
     flushListenTick(true);

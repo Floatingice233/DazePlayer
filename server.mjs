@@ -651,7 +651,6 @@ async function route(req, res) {
     if (sub1 === 'touch' && method === 'POST') {
       const track = store.touch(id);
       if (!track) throw new Error('找不到这首歌');
-      stats.addPlay(track);
       json(res, 200, { ok: true, track });
       return;
     }
@@ -875,6 +874,15 @@ async function route(req, res) {
     const body = await readJson(req);
     const track = body.trackId ? store.find(String(body.trackId)) : null;
     if (track) stats.addListen(track, Number(body.seconds) || 0);
+    json(res, 200, { ok: true });
+    return;
+  }
+
+  // 一整首播放完毕才记一次「播放」（开始播放/点击不算）
+  if (p === '/api/stats/play' && method === 'POST') {
+    const body = await readJson(req);
+    const track = body.trackId ? store.find(String(body.trackId)) : null;
+    if (track) stats.addPlay(track);
     json(res, 200, { ok: true });
     return;
   }
